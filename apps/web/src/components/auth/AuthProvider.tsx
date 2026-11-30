@@ -9,6 +9,8 @@ import { authApi } from '@/lib/api';
 interface AuthState {
   /** undefined = still loading, null = signed out. */
   user: AuthUser | null | undefined;
+  /** True while the API can't be reached (user stays "loading", we keep retrying). */
+  offline: boolean;
   setUser: (user: AuthUser | null) => void;
   reload: () => Promise<AuthUser | null>;
   logout: () => Promise<void>;
@@ -34,8 +36,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Only a real 401/403 means signed out. If the API can't be reached (restart, flaky mobile data),
+  // keep retrying instead of bouncing the user to the sign-in page.
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
-    reload().catch(() => setUser(null));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = (delay: number) => {
+      reload().then(
+        () => !cancelled && setOffline(false),
+        () => {
+          if (cancelled) return;
+          setOffline(true);
+          timer = setTimeout(() => attempt(Math.min(delay * 2, 15_000)), delay);
+        },
+      );
+    };
+    attempt(1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [reload]);
 
   const logout = useCallback(async () => {
@@ -45,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.refresh();
   }, [router]);
 
-  const value = useMemo(() => ({ user, setUser, reload, logout }), [user, reload, logout]);
+  const value = useMemo(() => ({ user, offline, setUser, reload, logout }), [user, offline, reload, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

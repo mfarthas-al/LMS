@@ -1,7 +1,70 @@
-import { Controller } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Request } from 'express';
+import {
+  playbackReportSchema,
+  playbackStartSchema,
+  type PlaybackReportReason,
+  type PlaybackStartInput,
+} from '@lms/shared';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import type { RequestUser } from '../../common/types/request-user';
 import { VideoAccessService } from './video-access.service';
 
-@Controller('video-access')
+/**
+ * Lesson viewing (any signed-in role; access is decided per lesson in VideoAccessService):
+ *   GET    /learn/lessons/:id                     lesson + course outline (no video IDs)
+ *   POST   /learn/lessons/:id/playback            { takeOver? } → playback grant with the video ID
+ *   POST   /learn/playback/:playbackId/heartbeat  keep alive; 409 = another device took over
+ *   DELETE /learn/playback/:playbackId            stop
+ *   POST   /learn/playback/:playbackId/report     { reason } player detected tampering
+ * Responses are never cached.
+ */
+@Controller('learn')
 export class VideoAccessController {
-  constructor(private readonly videoAccessService: VideoAccessService) {}
+  constructor(private readonly video: VideoAccessService) {}
+
+  @Get('lessons/:id')
+  @Header('Cache-Control', 'no-store')
+  lesson(@CurrentUser() actor: RequestUser, @Param('id') id: string) {
+    return this.video.lesson(actor, id);
+  }
+
+  @Post('lessons/:id/playback')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  start(
+    @CurrentUser() actor: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(playbackStartSchema)) body: PlaybackStartInput,
+    @Req() req: Request,
+  ) {
+    return this.video.start(actor, id, body.takeOver, req.ip);
+  }
+
+  @Post('playback/:playbackId/heartbeat')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  heartbeat(@CurrentUser() actor: RequestUser, @Param('playbackId') playbackId: string) {
+    return this.video.heartbeat(actor, playbackId);
+  }
+
+  @Delete('playback/:playbackId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  stop(@CurrentUser() actor: RequestUser, @Param('playbackId') playbackId: string) {
+    return this.video.stop(actor, playbackId);
+  }
+
+  @Post('playback/:playbackId/report')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  report(
+    @CurrentUser() actor: RequestUser,
+    @Param('playbackId') playbackId: string,
+    @Body(new ZodValidationPipe(playbackReportSchema)) body: { reason: PlaybackReportReason },
+    @Req() req: Request,
+  ) {
+    return this.video.report(actor, playbackId, body.reason, req.ip);
+  }
 }

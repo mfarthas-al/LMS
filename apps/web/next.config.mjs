@@ -19,8 +19,9 @@ const securityHeaders = [
       // Next's dev server (React Refresh) needs eval; production builds don't.
       `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://www.youtube.com https://s.ytimg.com`,
       // YouTube privacy-enhanced embeds + PayHere checkout
-      'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://sandbox.payhere.lk https://www.payhere.lk',
-      "img-src 'self' data: https://i.ytimg.com",
+      // blob: = payment slip previews (PDF) fetched with the user's session
+      'frame-src blob: https://www.youtube-nocookie.com https://www.youtube.com https://sandbox.payhere.lk https://www.payhere.lk',
+      "img-src 'self' data: blob: https://i.ytimg.com",
       "style-src 'self' 'unsafe-inline'",
       `connect-src 'self' ${apiOrigin}`,
       "form-action 'self' https://sandbox.payhere.lk https://www.payhere.lk",

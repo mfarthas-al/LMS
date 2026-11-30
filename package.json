@@ -11,6 +11,7 @@
     "dev:web": "turbo run dev --filter=@lms/web",
     "dev:mobile": "pnpm --filter @lms/mobile start",
     "build": "turbo run build",
+    "start": "turbo run start --filter=@lms/api --filter=@lms/web",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

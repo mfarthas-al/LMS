@@ -25,6 +25,8 @@ const envSchema = z.object({
   JWT_REFRESH_TTL: durationSchema.default('30d'),
   MAX_ACTIVE_DEVICES_PER_STUDENT: z.coerce.number().int().min(1).default(2),
   VIDEO_TOKEN_SECRET: z.string().min(32),
+  /** Where private uploads (payment slips) are kept when using local-disk storage. */
+  STORAGE_LOCAL_DIR: z.string().default('uploads'),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   PAYHERE_MERCHANT_ID: z.string().optional(),

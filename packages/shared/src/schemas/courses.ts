@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import { MAX_PRICE_CENTS, MEDIUMS } from '../constants/courses';
+import { parseYouTubeId } from '../utils/youtube';
+
+/** Optional free text: blank becomes null so it can clear a saved value. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `At most ${max} characters`)
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional();
+
+const title = z.string().trim().min(3, 'At least 3 characters').max(150, 'At most 150 characters');
+
+const courseFields = {
+  title,
+  description: optionalText(5000),
+  grade: optionalText(50),
+  subject: optionalText(80),
+  medium: z.enum(MEDIUMS).nullable().optional(),
+  priceCents: z
+    .number({ invalid_type_error: 'Enter a price' })
+    .int('Use whole cents')
+    .min(0, 'Price cannot be negative')
+    .max(MAX_PRICE_CENTS, 'Price is too high'),
+};
+
+export const courseCreateSchema = z.object(courseFields);
+export const courseUpdateSchema = z.object(courseFields).partial();
+export const coursePublishSchema = z.object({ isPublished: z.boolean() });
+
+export const courseListQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['draft', 'published']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const unitSchema = z.object({ title });
+
+/** A YouTube link or bare ID → its video ID. Blank removes the video. */
+export const youtubeLinkSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .transform((v, ctx) => {
+    if (v === '') return null;
+    const id = parseYouTubeId(v);
+    if (!id) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Paste a valid YouTube video link' });
+      return z.NEVER;
+    }
+    return id;
+  });
+
+const lessonFields = {
+  title,
+  description: optionalText(5000),
+  youtubeUrl: youtubeLinkSchema.nullable().optional(),
+  isFreePreview: z.boolean().optional(),
+};
+
+export const lessonCreateSchema = z.object(lessonFields);
+export const lessonUpdateSchema = z.object(lessonFields).partial();
+
+/** The full list of child IDs in their new order. */
+export const reorderSchema = z.object({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(500),
+});
+
+export const youtubeCheckSchema = z.object({
+  url: youtubeLinkSchema.refine((v) => v !== null, 'Paste a YouTube video link'),
+});
+
+export type CourseCreateInput = z.infer<typeof courseCreateSchema>;
+export type CourseUpdateInput = z.infer<typeof courseUpdateSchema>;
+export type CourseListQuery = z.infer<typeof courseListQuerySchema>;
+export type UnitInput = z.infer<typeof unitSchema>;
+/** youtubeUrl here is already the parsed video ID (or null). */
+export type LessonCreateInput = z.infer<typeof lessonCreateSchema>;
+export type LessonUpdateInput = z.infer<typeof lessonUpdateSchema>;
+export type ReorderInput = z.infer<typeof reorderSchema>;
+/** What the web/mobile apps send (raw strings before parsing). */
+export type LessonFormInput = z.input<typeof lessonCreateSchema>;

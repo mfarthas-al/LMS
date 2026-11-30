@@ -1,3 +1,9 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { CourseEditor } from '@/features/courses/components/CourseEditor';
+
 export default function Page() {
-  return <h1 className="text-2xl font-semibold">Edit course</h1>;
+  const { courseId } = useParams<{ courseId: string }>();
+  return <CourseEditor courseId={courseId} backHref="/teacher/courses" />;
 }

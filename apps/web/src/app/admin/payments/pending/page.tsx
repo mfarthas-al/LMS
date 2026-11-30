@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+
 export default function Page() {
-  return <h1 className="text-2xl font-semibold">Pending slip approvals</h1>;
+  redirect('/admin/payments');
 }

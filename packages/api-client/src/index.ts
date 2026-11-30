@@ -1,12 +1,30 @@
 import type {
   AdminCreateUserInput,
+  AdminPaymentListQuery,
+  AdminPaymentRow,
+  BankDetails,
+  BankDetailsInput,
+  CatalogCourse,
+  CatalogCourseDetail,
+  CatalogQuery,
+  StudentPayment,
   AdminCreateUserResponse,
   AdminListUsersInput,
   AdminUserRow,
   AuthResponse,
   AuthUser,
   ChangePasswordInput,
+  CourseCreateInput,
+  CourseListQuery,
+  CourseSummary,
+  CourseUpdateInput,
+  LessonFormInput,
+  LearnLesson,
   LoginInput,
+  ManagedCourse,
+  PlaybackGrant,
+  PlaybackReportReason,
+  YouTubeCheckResult,
   Paginated,
   RegisterInput,
   SessionInfo,
@@ -71,7 +89,13 @@ export function createApiClient(opts: ApiClientOptions) {
     return refreshing;
   }
 
-  async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
+  async function request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    retried = false,
+    as: 'json' | 'blob' = 'json',
+  ): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
     const token = await opts.getToken?.();
@@ -86,9 +110,10 @@ export function createApiClient(opts: ApiClientOptions) {
     });
 
     if (res.status === 401 && !retried && !NO_RETRY.test(path) && (await refreshOnce())) {
-      return request<T>(method, path, body, true);
+      return request<T>(method, path, body, true, as);
     }
 
+    if (as === 'blob' && res.ok) return (await res.blob()) as T;
     const data = res.status === 204 ? undefined : await res.json().catch(() => undefined);
     if (!res.ok) throw new ApiError(res.status, data);
     return data as T;
@@ -96,8 +121,10 @@ export function createApiClient(opts: ApiClientOptions) {
 
   return {
     get: <T>(path: string) => request<T>('GET', path),
+    getBlob: (path: string) => request<Blob>('GET', path, undefined, false, 'blob'),
     post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
     patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
+    put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
     delete: <T>(path: string) => request<T>('DELETE', path),
   };
 }
@@ -136,3 +163,91 @@ export function createAuthApi(api: ApiClient) {
 }
 
 export type AuthApi = ReturnType<typeof createAuthApi>;
+
+function queryString(query: Record<string, unknown>): string {
+  const qs = new URLSearchParams(
+    Object.entries(query)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return qs ? `?${qs}` : '';
+}
+
+const id = encodeURIComponent;
+
+/** Course authoring (teachers) and oversight (admins). Every mutation returns the updated course. */
+export function createCoursesApi(api: ApiClient) {
+  return {
+    list: (query: Partial<CourseListQuery> = {}) =>
+      api.get<Paginated<CourseSummary>>(`/courses/manage${queryString(query)}`),
+    get: (courseId: string) => api.get<ManagedCourse>(`/courses/manage/${id(courseId)}`),
+    create: (input: CourseCreateInput) => api.post<ManagedCourse>('/courses', input),
+    update: (courseId: string, input: CourseUpdateInput) =>
+      api.patch<ManagedCourse>(`/courses/${id(courseId)}`, input),
+    setPublished: (courseId: string, isPublished: boolean) =>
+      api.patch<ManagedCourse>(`/courses/${id(courseId)}/publish`, { isPublished }),
+    remove: (courseId: string) => api.delete<void>(`/courses/${id(courseId)}`),
+
+    addUnit: (courseId: string, title: string) =>
+      api.post<ManagedCourse>(`/courses/${id(courseId)}/units`, { title }),
+    reorderUnits: (courseId: string, ids: string[]) =>
+      api.put<ManagedCourse>(`/courses/${id(courseId)}/units/order`, { ids }),
+    renameUnit: (unitId: string, title: string) => api.patch<ManagedCourse>(`/units/${id(unitId)}`, { title }),
+    removeUnit: (unitId: string) => api.delete<ManagedCourse>(`/units/${id(unitId)}`),
+
+    addLesson: (unitId: string, input: LessonFormInput) =>
+      api.post<ManagedCourse>(`/units/${id(unitId)}/lessons`, input),
+    reorderLessons: (unitId: string, ids: string[]) =>
+      api.put<ManagedCourse>(`/units/${id(unitId)}/lessons/order`, { ids }),
+    updateLesson: (lessonId: string, input: Partial<LessonFormInput>) =>
+      api.patch<ManagedCourse>(`/lessons/${id(lessonId)}`, input),
+    removeLesson: (lessonId: string) => api.delete<ManagedCourse>(`/lessons/${id(lessonId)}`),
+
+    checkYouTube: (url: string) => api.post<YouTubeCheckResult>('/youtube/check', { url }),
+  };
+}
+
+export type CoursesApi = ReturnType<typeof createCoursesApi>;
+
+/** Student lesson viewing and protected playback. */
+export function createLearnApi(api: ApiClient) {
+  return {
+    lesson: (lessonId: string) => api.get<LearnLesson>(`/learn/lessons/${id(lessonId)}`),
+    startPlayback: (lessonId: string, takeOver = false) =>
+      api.post<PlaybackGrant>(`/learn/lessons/${id(lessonId)}/playback`, { takeOver }),
+    heartbeat: (playbackId: string) => api.post<void>(`/learn/playback/${id(playbackId)}/heartbeat`),
+    stopPlayback: (playbackId: string) => api.delete<void>(`/learn/playback/${id(playbackId)}`),
+    report: (playbackId: string, reason: PlaybackReportReason) =>
+      api.post<void>(`/learn/playback/${id(playbackId)}/report`, { reason }),
+  };
+}
+
+export type LearnApi = ReturnType<typeof createLearnApi>;
+
+/** Course catalogue, enrollment and bank-slip payments (students), plus payment review (admins). */
+export function createEnrollApi(api: ApiClient) {
+  return {
+    catalog: (query: Partial<CatalogQuery> = {}) =>
+      api.get<Paginated<CatalogCourse>>(`/catalog/courses${queryString(query)}`),
+    course: (courseId: string) => api.get<CatalogCourseDetail>(`/catalog/courses/${id(courseId)}`),
+    enrollFree: (courseId: string) => api.post<CatalogCourseDetail>(`/catalog/courses/${id(courseId)}/enroll`),
+    myCourses: () => api.get<CatalogCourse[]>('/me/courses'),
+
+    bankDetails: () => api.get<BankDetails | null>('/payments/bank-details'),
+    /** form: slip (File) + courseId, reference, amount, paidAt. */
+    submitSlip: (form: FormData) => api.post<StudentPayment>('/payments/manual', form),
+    myPayments: () => api.get<StudentPayment[]>('/payments/mine'),
+    slip: (paymentId: string) => api.getBlob(`/payments/${id(paymentId)}/slip`),
+
+    admin: {
+      payments: (query: Partial<AdminPaymentListQuery> = {}) =>
+        api.get<Paginated<AdminPaymentRow>>(`/admin/payments${queryString(query)}`),
+      approve: (paymentId: string) => api.post<AdminPaymentRow>(`/admin/payments/${id(paymentId)}/approve`),
+      reject: (paymentId: string, reason: string) =>
+        api.post<AdminPaymentRow>(`/admin/payments/${id(paymentId)}/reject`, { reason }),
+      setBankDetails: (input: BankDetailsInput) => api.put<BankDetails>('/admin/settings/bank-details', input),
+    },
+  };
+}
+
+export type EnrollApi = ReturnType<typeof createEnrollApi>;

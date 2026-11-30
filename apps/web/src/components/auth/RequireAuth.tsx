@@ -12,7 +12,7 @@ import { useAuth } from './AuthProvider';
  * the API enforces the same rules (JwtAuthGuard, AccountStatusGuard, RolesGuard) on every call.
  */
 export function RequireAuth({ roles, children }: { roles: Role[]; children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, offline } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -27,6 +27,6 @@ export function RequireAuth({ roles, children }: { roles: Role[]; children: Reac
     }
   }, [user, allowed, pathname, router]);
 
-  if (!allowed) return <Spinner />;
+  if (!allowed) return <Spinner label={offline ? 'Can’t reach the server — reconnecting…' : 'Loading…'} />;
   return <>{children}</>;
 }

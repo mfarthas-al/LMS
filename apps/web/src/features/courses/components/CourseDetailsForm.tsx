@@ -1,0 +1,134 @@
+'use client';
+
+import {
+  courseCreateSchema,
+  MEDIUM_LABEL,
+  MEDIUMS,
+  type CourseCreateInput,
+  type ManagedCourse,
+  type Medium,
+} from '@lms/shared';
+import { useState, type FormEvent } from 'react';
+import { Alert, Button, Field, Select, TextArea } from '@/components/ui';
+import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
+
+/** Rupees as typed ("2500", "2,500.50") → cents, or NaN. */
+function toCents(value: string): number {
+  const n = Number(value.replace(/,/g, '').trim());
+  return value.trim() === '' || !Number.isFinite(n) ? Number.NaN : Math.round(n * 100);
+}
+
+/** Title, description, grade, subject, medium and price. Used for "New course" and "Edit details". */
+export function CourseDetailsForm({
+  initial,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: ManagedCourse;
+  submitLabel: string;
+  onSubmit: (input: CourseCreateInput) => Promise<void>;
+  onCancel?: () => void;
+}) {
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [grade, setGrade] = useState(initial?.grade ?? '');
+  const [subject, setSubject] = useState(initial?.subject ?? '');
+  const [medium, setMedium] = useState<Medium | ''>(initial?.medium ?? '');
+  const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setFormError('');
+    const { data, errors } = validate(courseCreateSchema, {
+      title,
+      description,
+      grade,
+      subject,
+      medium: medium || null,
+      priceCents: toCents(price),
+    });
+    setErrors(errors);
+    if (!data) return;
+    setLoading(true);
+    try {
+      await onSubmit(data);
+    } catch (err) {
+      const { message, fields } = apiErrors(err);
+      setFormError(message);
+      setErrors(fields);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <Alert>{formError}</Alert>
+      <Field
+        label="Course title"
+        placeholder="e.g. Combined Maths — 2027 A/L Theory"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        error={errors.title}
+        required
+      />
+      <TextArea
+        label="Description"
+        hint="What students will learn, who it's for, class schedule."
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        error={errors.description}
+        rows={4}
+      />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field
+          label="Grade / exam"
+          placeholder="e.g. A/L 2027"
+          value={grade}
+          onChange={(e) => setGrade(e.target.value)}
+          error={errors.grade}
+        />
+        <Field
+          label="Subject"
+          placeholder="e.g. Physics"
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          error={errors.subject}
+        />
+        <Select label="Medium" value={medium} onChange={(e) => setMedium(e.target.value as Medium | '')}>
+          <option value="">Not set</option>
+          {MEDIUMS.map((m) => (
+            <option key={m} value={m}>
+              {MEDIUM_LABEL[m]}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <Field
+        label="Price (LKR)"
+        inputMode="decimal"
+        placeholder="e.g. 2500"
+        hint="What a student pays for the whole course. Enter 0 for a free course."
+        value={price}
+        onChange={(e) => setPrice(e.target.value)}
+        error={errors.priceCents}
+        className="sm:max-w-xs"
+        required
+      />
+      <div className="flex gap-2 pt-2">
+        <Button type="submit" loading={loading}>
+          {submitLabel}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
