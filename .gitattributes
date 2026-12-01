@@ -1,0 +1,30 @@
+# Keep line endings identical for everyone (Windows, macOS, Linux, Docker, CI).
+# Text files are stored and checked out with LF, regardless of each person's core.autocrlf.
+* text=auto eol=lf
+
+# Windows-only scripts need CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary files: never touch line endings or try to diff/merge them as text
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.otf  binary
+*.zip  binary
+*.apk  binary
+*.aab  binary
+*.jar  binary
+*.keystore binary
+*.jks  binary
+
+# Lockfile: show as generated in GitHub diffs; on a merge conflict, re-run `pnpm install` instead of hand-editing
+pnpm-lock.yaml linguist-generated=true -diff
