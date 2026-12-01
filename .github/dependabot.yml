@@ -1,9 +1,49 @@
+# Dependabot: automatic dependency update PRs.
+#
+# Policy:
+# - Minor and patch updates arrive as a few grouped PRs per week; CI tests them.
+# - Major versions (breaking changes) are NOT opened automatically. Upgrade them on purpose,
+#   in a branch, following the library's migration guide (NestJS, Prisma, zod, Tailwind, TypeScript...).
+# - Packages that must move together (all @nestjs/*, prisma + @prisma/client) are always in one PR.
+# - Expo / React Native versions are tied to the Expo SDK; upgrade them with `npx expo install --fix`
+#   during an SDK upgrade, never one package at a time.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 10
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'expo'
+      - dependency-name: 'expo-*'
+      - dependency-name: '@expo/*'
+      - dependency-name: 'react-native'
+      - dependency-name: 'react-native-*'
+      - dependency-name: '@react-native/*'
+    groups:
+      nestjs:
+        patterns: ['@nestjs/*']
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+      dependencies:
+        dependency-type: production
+        exclude-patterns: ['@nestjs/*', 'prisma', '@prisma/*']
+      dev-dependencies:
+        dependency-type: development
+        exclude-patterns: ['@nestjs/*', 'prisma', '@prisma/*']
+
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: monthly }
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ['*']
