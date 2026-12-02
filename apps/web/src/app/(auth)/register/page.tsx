@@ -1,6 +1,7 @@
 'use client';
 
 import { registerSchema, type SelfRegisterRole } from '@lms/shared';
+import { BookOpen, KeyRound, Mail, Presentation, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -11,9 +12,9 @@ import { nextStepFor } from '@/lib/auth';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 
-const ROLE_OPTIONS: { value: SelfRegisterRole; title: string; text: string }[] = [
-  { value: 'STUDENT', title: 'Student', text: 'Join courses and learn' },
-  { value: 'TEACHER', title: 'Teacher', text: 'Publish your own courses' },
+const ROLE_OPTIONS: { value: SelfRegisterRole; title: string; text: string; icon: typeof BookOpen }[] = [
+  { value: 'STUDENT', title: 'Student', text: 'Join courses and learn', icon: BookOpen },
+  { value: 'TEACHER', title: 'Teacher', text: 'Publish your own courses', icon: Presentation },
 ];
 
 export default function Page() {
@@ -27,7 +28,7 @@ export default function Page() {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Already signed in when opening the page → skip the form. (While submitting, onSubmit navigates.)
+  // Already signed in when opening the page â†’ skip the form. (While submitting, onSubmit navigates.)
   useEffect(() => {
     if (user && !loading) router.replace(nextStepFor(user));
   }, [user, loading, router]);
@@ -66,10 +67,10 @@ export default function Page() {
               <label
                 key={opt.value}
                 className={cn(
-                  'cursor-pointer rounded-lg border p-3 transition focus-within:ring-2 focus-within:ring-indigo-500/30',
+                  'relative cursor-pointer rounded-xl border p-3.5 transition focus-within:ring-2 focus-within:ring-brand-500/30',
                   role === opt.value
-                    ? 'border-indigo-500 bg-indigo-50'
-                    : 'border-slate-300 bg-white hover:border-slate-400',
+                    ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600'
+                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60',
                 )}
               >
                 <input
@@ -80,8 +81,9 @@ export default function Page() {
                   onChange={() => setRole(opt.value)}
                   className="sr-only"
                 />
+                <opt.icon className={cn('mb-2 h-5 w-5', role === opt.value ? 'text-brand-600' : 'text-slate-400')} aria-hidden />
                 <span className="block text-sm font-semibold text-slate-900">{opt.title}</span>
-                <span className="block text-xs text-slate-600">{opt.text}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">{opt.text}</span>
               </label>
             ))}
           </div>
@@ -89,6 +91,7 @@ export default function Page() {
 
         <Field
           label="Full name"
+          icon={User}
           autoComplete="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -98,6 +101,7 @@ export default function Page() {
         <Field
           label="Email"
           type="email"
+          icon={Mail}
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -107,6 +111,7 @@ export default function Page() {
         <Field
           label="Password"
           type="password"
+          icon={KeyRound}
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -114,14 +119,14 @@ export default function Page() {
           hint="At least 8 characters, with a letter and a number."
           required
         />
-        <Button type="submit" loading={loading} className="w-full">
+        <Button type="submit" size="lg" loading={loading} className="w-full">
           Create account
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-600">
         Already have an account?{' '}
-        <Link href="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link href="/login" className="font-medium text-brand-600 hover:text-brand-700">
           Sign in
         </Link>
       </p>

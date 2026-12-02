@@ -1,9 +1,10 @@
 'use client';
 
 import type { CatalogCourse } from '@lms/shared';
+import { BookOpen, Compass } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Alert } from '@/components/ui';
+import { Alert, buttonClass, CardGridSkeleton, EmptyState, PageHeader } from '@/components/ui';
 import { CatalogCard } from '@/features/courses/components/CatalogCard';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -17,36 +18,49 @@ export default function Page() {
   }, []);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">My courses</h1>
-        <p className="mt-1 text-sm text-slate-600">Courses you’re enrolled in.</p>
-      </div>
-      <Alert>{error}</Alert>
-      {!courses && !error && <p className="py-10 text-center text-sm text-slate-500">Loading…</p>}
-      {courses?.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-sm text-slate-600">You haven’t enrolled in a course yet.</p>
-          <Link
-            href="/student/courses"
-            className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
+    <>
+      <PageHeader
+        title="My courses"
+        description={
+          courses && courses.length > 0
+            ? `You have full access to ${courses.length} course${courses.length === 1 ? '' : 's'}.`
+            : 'Courses you’re enrolled in appear here.'
+        }
+        actions={
+          <Link href="/student/courses" className={buttonClass('secondary')}>
+            <Compass className="h-4 w-4" aria-hidden />
             Browse courses
           </Link>
-        </div>
-      )}
-      {courses && courses.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((c) => (
-            <li key={c.id}>
-              <CatalogCard
-                course={c}
-                href={c.viewer.firstLessonId ? `/student/learn/${c.viewer.firstLessonId}` : `/student/courses/${c.id}`}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+        }
+      />
+      <div className="space-y-6">
+        <Alert>{error}</Alert>
+        {!courses && !error && <CardGridSkeleton count={3} />}
+        {courses?.length === 0 && (
+          <EmptyState
+            icon={BookOpen}
+            title="You haven’t enrolled in a course yet"
+            description="Find a class, watch a free preview lesson, and enroll when you’re ready."
+            action={
+              <Link href="/student/courses" className={buttonClass('primary')}>
+                Browse courses
+              </Link>
+            }
+          />
+        )}
+        {courses && courses.length > 0 && (
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {courses.map((c) => (
+              <li key={c.id}>
+                <CatalogCard
+                  course={c}
+                  href={c.viewer.firstLessonId ? `/student/learn/${c.viewer.firstLessonId}` : `/student/courses/${c.id}`}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
   );
 }

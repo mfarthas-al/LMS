@@ -1,19 +1,22 @@
+import { ArrowLeft, LifeBuoy } from 'lucide-react';
 import Link from 'next/link';
+import { buttonClass } from '@/components/button-class';
 import { Card } from '@/components/ui';
 
 /** No self-service reset yet: an admin issues a new temporary password from the Users page. */
 export default function Page() {
   return (
     <Card>
-      <h1 className="text-2xl font-semibold tracking-tight">Forgot your password?</h1>
-      <p className="mt-3 text-sm text-slate-600">
+      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
+        <LifeBuoy className="h-5 w-5" aria-hidden />
+      </span>
+      <h1 className="mt-5 text-2xl font-semibold tracking-tight">Forgot your password?</h1>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600">
         Contact your administrator and ask them to reset it. They&apos;ll give you a temporary password,
         and you&apos;ll choose a new one the next time you sign in.
       </p>
-      <Link
-        href="/login"
-        className="mt-6 block w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-indigo-700"
-      >
+      <Link href="/login" className={buttonClass('primary', 'lg', 'mt-6 w-full')}>
+        <ArrowLeft className="h-4 w-4" aria-hidden />
         Back to sign in
       </Link>
     </Card>

@@ -1,6 +1,7 @@
 'use client';
 
 import { lessonCreateSchema, parseYouTubeId, youTubeThumbnailUrl, type LessonFormInput, type ManagedLesson, type YouTubeCheckResult } from '@lms/shared';
+import { CheckCircle2, Loader2, Video as VideoIcon } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Checkbox, Field, TextArea } from '@/components/ui';
 import { coursesApi } from '@/lib/api';
@@ -73,7 +74,7 @@ export function LessonForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4" noValidate>
+    <form onSubmit={submit} className="space-y-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5" noValidate>
       <Alert>{formError}</Alert>
       <Field
         label="Lesson title"
@@ -110,7 +111,7 @@ export function LessonForm({
         checked={isFreePreview}
         onChange={setFreePreview}
       />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 border-t border-slate-200/70 pt-4">
         <Button type="submit" loading={loading} disabled={preview.state === 'checking'}>
           {submitLabel}
         </Button>
@@ -125,7 +126,8 @@ export function LessonForm({
 function VideoPreview({ preview }: { preview: Preview }) {
   if (preview.state === 'idle' || preview.state === 'error') {
     return (
-      <div className="hidden aspect-video items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400 md:flex">
+      <div className="hidden aspect-video flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white text-xs text-slate-400 md:flex">
+        <VideoIcon className="h-5 w-5" aria-hidden />
         Video preview
       </div>
     );
@@ -135,7 +137,7 @@ function VideoPreview({ preview }: { preview: Preview }) {
       <div className="space-y-1.5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={youTubeThumbnailUrl(preview.videoId)} alt="" className="aspect-video w-full rounded-lg object-cover opacity-50" />
-        <p className="text-xs text-slate-600">Checking video…</p>
+        <p className="flex items-center gap-1.5 text-xs text-slate-600"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Checking video…</p>
       </div>
     );
   }
@@ -157,7 +159,7 @@ function CheckedVideo({ video }: { video: YouTubeCheckResult }) {
           quality="hqdefault"
         />
       )}
-      <p className="line-clamp-2 text-xs text-slate-600">✓ {video.title}</p>
+      <p className="flex items-start gap-1.5 text-xs text-slate-600"><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden /><span className="line-clamp-2">{video.title}</span></p>
     </div>
   );
 }

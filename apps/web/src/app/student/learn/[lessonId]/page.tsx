@@ -1,10 +1,11 @@
 'use client';
 
 import type { LearnLesson } from '@lms/shared';
+import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Lock, PlayCircle, ShieldAlert, VideoOff } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Spinner } from '@/components/ui';
+import { Alert, Badge, buttonClass, Skeleton } from '@/components/ui';
 import { SecureYouTubePlayer } from '@/components/video-player/SecureYouTubePlayer';
 import { learnApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -24,96 +25,170 @@ export default function Page() {
   if (error) {
     return (
       <div className="space-y-4">
-        <Alert>{error}</Alert>
-        <Link href="/student" className="text-sm font-medium text-indigo-600">
-          ← Back
+        <Link href="/student/my-courses" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          My courses
         </Link>
+        <Alert>{error}</Alert>
       </div>
     );
   }
-  if (!data) return <Spinner />;
+  if (!data) {
+    return (
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]" role="status" aria-label="Loading">
+        <div className="space-y-4">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="aspect-video w-full rounded-2xl" />
+        </div>
+        <Skeleton className="h-96 rounded-2xl" />
+      </div>
+    );
+  }
 
   const { lesson, course, units, access } = data;
 
+  // Flat, ordered outline for previous / next (only lessons the viewer can open).
+  const flat = units.flatMap((u) => u.lessons);
+  const index = flat.findIndex((l) => l.id === lesson.id);
+  const prev = flat.slice(0, Math.max(index, 0)).reverse().find((l) => !l.locked);
+  const next = flat.slice(index + 1).find((l) => !l.locked);
+  const unitIndex = units.findIndex((u) => u.lessons.some((l) => l.id === lesson.id));
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-      <div className="min-w-0 space-y-4">
+    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="min-w-0 space-y-6">
+        {/* Header */}
         <div>
-          <p className="text-sm text-slate-500">{course.title}</p>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{lesson.title}</h1>
+          <Link
+            href={`/student/courses/${course.id}`}
+            className="inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">{course.title}</span>
+          </Link>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {unitIndex >= 0 && (
+              <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
+                Unit {unitIndex + 1} · Lesson {units[unitIndex]!.lessons.findIndex((l) => l.id === lesson.id) + 1}
+              </span>
+            )}
+            {access === 'free_preview' && <Badge tone="brand">Free preview</Badge>}
+          </div>
+          <h1 className="mt-1.5 text-xl font-semibold leading-snug sm:text-2xl">{lesson.title}</h1>
         </div>
 
-        {access === 'locked' ? (
-          <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl bg-slate-900 p-6 text-center text-white">
-            <span className="text-3xl" aria-hidden>
-              🔒
-            </span>
-            <p className="font-medium">This lesson is part of the paid course.</p>
-            <p className="text-sm text-white/70">Enroll in the course to unlock every lesson.</p>
-            <Link
-              href={`/student/courses/${course.id}`}
-              className="mt-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100"
-            >
-              Enroll in this course
+        {/* Player */}
+        <div className="overflow-hidden rounded-2xl bg-slate-900 shadow-raised ring-1 ring-slate-900/5">
+          {access === 'locked' ? (
+            <div className="flex aspect-video flex-col items-center justify-center gap-3 p-6 text-center text-white">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+                <Lock className="h-5 w-5" aria-hidden />
+              </span>
+              <p className="text-[15px] font-semibold">This lesson is part of the paid course</p>
+              <p className="max-w-sm text-sm text-white/65">Enroll in the course to unlock every lesson.</p>
+              <Link href={`/student/courses/${course.id}`} className={buttonClass('secondary', 'md', 'mt-2 border-transparent')}>
+                Enroll in this course
+              </Link>
+            </div>
+          ) : lesson.hasVideo ? (
+            // key: a fresh player (and playback grant) per lesson
+            <SecureYouTubePlayer key={lesson.id} lessonId={lesson.id} title={lesson.title} />
+          ) : (
+            <div className="flex aspect-video flex-col items-center justify-center gap-3 text-sm text-white/65">
+              <VideoOff className="h-6 w-6" aria-hidden />
+              The video for this lesson hasn’t been added yet.
+            </div>
+          )}
+        </div>
+
+        {/* Previous / next */}
+        <div className="flex items-center justify-between gap-3">
+          {prev ? (
+            <Link href={`/student/learn/${prev.id}`} className={buttonClass('secondary', 'md', 'min-w-0 max-w-[48%]')}>
+              <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="truncate">
+                <span className="sm:hidden">Previous</span>
+                <span className="hidden sm:inline">{prev.title}</span>
+              </span>
             </Link>
-          </div>
-        ) : lesson.hasVideo ? (
-          // key: a fresh player (and playback grant) per lesson
-          <SecureYouTubePlayer key={lesson.id} lessonId={lesson.id} title={lesson.title} />
-        ) : (
-          <div className="flex aspect-video items-center justify-center rounded-xl bg-slate-900 text-sm text-white/70">
-            The video for this lesson hasn’t been added yet.
-          </div>
-        )}
+          ) : (
+            <span />
+          )}
+          {next ? (
+            <Link href={`/student/learn/${next.id}`} className={buttonClass('primary', 'md', 'min-w-0 max-w-[48%]')}>
+              <span className="truncate">
+                <span className="sm:hidden">Next lesson</span>
+                <span className="hidden sm:inline">Next: {next.title}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+            </Link>
+          ) : (
+            <span />
+          )}
+        </div>
 
-        {access === 'free_preview' && <Alert kind="info">Free preview lesson.</Alert>}
-
+        {/* Notes */}
         {lesson.description && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-slate-900">Lesson notes</h2>
-            <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{lesson.description}</p>
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+              <FileText className="h-4 w-4 text-slate-400" aria-hidden />
+              Lesson notes
+            </h2>
+            <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-slate-700">{lesson.description}</p>
           </section>
         )}
-        <p className="text-xs text-slate-500">
-          Videos are for your own use. Each video shows your name and account, and sharing or recording it can
-          lead to your account being disabled.
+
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500">
+          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          Videos are for your own use. Each video shows your name and account, and sharing or recording it can lead to
+          your account being disabled.
         </p>
       </div>
 
-      <aside className="h-fit rounded-2xl border border-slate-200 bg-white lg:sticky lg:top-6">
-        <div className="border-b border-slate-100 px-4 py-3">
-          <p className="text-sm font-semibold">Course content</p>
-          <p className="text-xs text-slate-500">by {course.teacherName}</p>
+      {/* Course outline */}
+      <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-8">
+        <div className="border-b border-slate-200/70 px-5 py-4">
+          <p className="text-[15px] font-semibold">Course content</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {flat.length} lessons · by {course.teacherName}
+          </p>
         </div>
-        <ol className="max-h-[70vh] overflow-y-auto py-2">
+        <ol className="scrollbar-thin max-h-[70vh] overflow-y-auto p-2">
           {units.map((u, ui) => (
-            <li key={u.id} className="px-2 py-1">
-              <p className="px-2 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+            <li key={u.id} className="pb-2">
+              <p className="px-3 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
                 Unit {ui + 1} · {u.title}
               </p>
-              <ul>
+              <ul className="space-y-0.5">
                 {u.lessons.map((l) => {
                   const current = l.id === lesson.id;
                   const content = (
                     <>
-                      <span className="w-4 shrink-0 text-center text-xs" aria-hidden>
-                        {l.locked ? '🔒' : current ? '›' : '•'}
+                      <span
+                        className={cn(
+                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
+                          current ? 'bg-brand-600 text-white' : l.locked ? 'bg-slate-100 text-slate-400' : 'bg-slate-100 text-slate-500',
+                        )}
+                        aria-hidden
+                      >
+                        {l.locked ? <Lock className="h-3 w-3" /> : <PlayCircle className="h-3.5 w-3.5" />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{l.title}</span>
-                      {l.isFreePreview && l.locked === false && access !== 'enrolled' && <Badge tone="indigo">Free</Badge>}
+                      {l.isFreePreview && !l.locked && access !== 'enrolled' && <Badge tone="brand">Free</Badge>}
                     </>
                   );
                   return (
                     <li key={l.id}>
                       {l.locked ? (
-                        <span className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-400">{content}</span>
+                        <span className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400">{content}</span>
                       ) : (
                         <Link
                           href={`/student/learn/${l.id}`}
                           aria-current={current ? 'page' : undefined}
                           className={cn(
-                            'flex items-center gap-2 rounded-lg px-2 py-2 text-sm',
-                            current ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-700 hover:bg-slate-50',
+                            'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
+                            current ? 'bg-brand-50 font-semibold text-brand-700' : 'text-slate-700 hover:bg-slate-50',
                           )}
                         >
                           {content}

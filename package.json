@@ -20,6 +20,7 @@
     "infra:down": "docker compose -f infra/docker/docker-compose.yml down",
     "db:migrate": "pnpm --filter @lms/api prisma:migrate",
     "db:seed": "pnpm --filter @lms/api prisma:seed",
+    "db:seed:demo": "pnpm --filter @lms/api prisma:seed:demo",
     "db:studio": "pnpm --filter @lms/api prisma:studio"
   },
   "devDependencies": {

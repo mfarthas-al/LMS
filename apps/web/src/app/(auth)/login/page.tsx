@@ -1,6 +1,7 @@
 'use client';
 
 import { loginSchema } from '@lms/shared';
+import { KeyRound, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
@@ -20,7 +21,7 @@ function LoginForm() {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Already signed in when opening the page → skip the form. (While submitting, onSubmit navigates.)
+  // Already signed in when opening the page â†’ skip the form. (While submitting, onSubmit navigates.)
   useEffect(() => {
     if (user && !loading) router.replace(nextStepFor(user, params.get('next')));
   }, [user, loading, params, router]);
@@ -46,14 +47,15 @@ function LoginForm() {
 
   return (
     <Card>
-      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-      <p className="mt-1 text-sm text-slate-600">Welcome back. Sign in to continue learning.</p>
+      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+      <p className="mt-1 text-sm text-slate-600">Sign in to your account to continue.</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <Alert>{formError}</Alert>
         <Field
           label="Email"
           type="email"
+          icon={Mail}
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -63,6 +65,7 @@ function LoginForm() {
         <Field
           label="Password"
           type="password"
+          icon={KeyRound}
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -70,18 +73,18 @@ function LoginForm() {
           required
         />
         <div className="flex justify-end">
-          <Link href="/forgot-password" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+          <Link href="/forgot-password" className="text-sm font-medium text-brand-600 hover:text-brand-700">
             Forgot password?
           </Link>
         </div>
-        <Button type="submit" loading={loading} className="w-full">
+        <Button type="submit" size="lg" loading={loading} className="w-full">
           Sign in
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-600">
         New here?{' '}
-        <Link href="/register" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link href="/register" className="font-medium text-brand-600 hover:text-brand-700">
           Create an account
         </Link>
       </p>

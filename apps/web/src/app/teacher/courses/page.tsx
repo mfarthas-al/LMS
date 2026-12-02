@@ -1,22 +1,23 @@
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
+import { buttonClass } from '@/components/button-class';
+import { PageHeader } from '@/components/ui';
 import { CourseList } from '@/features/courses/components/CourseList';
 
 export default function Page() {
   return (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My courses</h1>
-          <p className="mt-1 text-sm text-slate-600">Create courses, add units and lessons, then publish.</p>
-        </div>
-        <Link
-          href="/teacher/courses/new"
-          className="shrink-0 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          New course
-        </Link>
-      </div>
+    <>
+      <PageHeader
+        title="My courses"
+        description="Create courses, add units and lessons, then publish."
+        actions={
+          <Link href="/teacher/courses/new" className={buttonClass('primary')}>
+            <Plus className="h-4 w-4" aria-hidden />
+            New course
+          </Link>
+        }
+      />
       <CourseList basePath="/teacher/courses" />
-    </div>
+    </>
   );
 }

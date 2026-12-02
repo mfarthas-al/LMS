@@ -1,8 +1,9 @@
 'use client';
 
 import type { CatalogCourse, Paginated } from '@lms/shared';
+import { Search, SearchX, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Field } from '@/components/ui';
+import { Alert, CardGridSkeleton, EmptyState, PageHeader, Pagination } from '@/components/ui';
 import { CatalogCard } from '@/features/courses/components/CatalogCard';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -38,49 +39,69 @@ export default function Page() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Browse courses</h1>
-        <p className="mt-1 text-sm text-slate-600">Find a class, watch the free preview, and enroll.</p>
-      </div>
-      <Field
-        label="Search"
-        placeholder="Subject, grade, title or teacher"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="sm:max-w-sm"
+    <>
+      <PageHeader
+        title="Browse courses"
+        description="Find a class, watch the free preview, and enroll when you’re ready."
       />
-      <Alert>{error}</Alert>
-      {!data && !error && <p className="py-10 text-center text-sm text-slate-500">Loading…</p>}
-      {data && data.items.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
-          {query ? 'No courses match your search.' : 'No courses are available yet.'}
-        </div>
-      )}
-      {data && data.items.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.items.map((c) => (
-            <li key={c.id}>
-              <CatalogCard course={c} href={`/student/courses/${c.id}`} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {data && data.total > data.pageSize && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-500">
-            Page {page} of {pages}
-          </span>
-          <div className="flex gap-2">
-            <Button variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </Button>
-            <Button variant="secondary" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+
+      {/* Search toolbar */}
+      <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <label className="relative block w-full sm:max-w-md">
+          <span className="sr-only">Search courses</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by subject, grade, title or teacher"
+            className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-[15px] shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </label>
+        {data && (
+          <p className="px-1 text-sm text-slate-500">
+            {data.total.toLocaleString()} course{data.total === 1 ? '' : 's'}
+            {query && (
+              <>
+                {' '}
+                for <span className="font-medium text-slate-900">“{query}”</span>
+              </>
+            )}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-6">
+        <Alert>{error}</Alert>
+        {!data && !error && <CardGridSkeleton />}
+        {data && data.items.length === 0 && (
+          <EmptyState
+            icon={SearchX}
+            title={query ? 'No courses match your search' : 'No courses yet'}
+            description={query ? 'Try a different subject, grade or teacher name.' : 'New courses will appear here once teachers publish them.'}
+          />
+        )}
+        {data && data.items.length > 0 && (
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {data.items.map((c) => (
+              <li key={c.id}>
+                <CatalogCard course={c} href={`/student/courses/${c.id}`} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="courses" />}
+      </div>
+    </>
   );
 }

@@ -8,9 +8,27 @@ import {
   type Paginated,
   type Role,
 } from '@lms/shared';
+import { Check, Copy, KeyRound, Mail, Power, PowerOff, User, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Button, Field, Select } from '@/components/ui';
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Pagination,
+  SearchInput,
+  Segmented,
+  Select,
+  Skeleton,
+  Table,
+  tableHeadClass,
+  tableRowClass,
+  Toolbar,
+} from '@/components/ui';
 import { authApi } from '@/lib/api';
 import { ROLE_LABEL } from '@/lib/auth';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
@@ -32,9 +50,7 @@ export function UsersManager() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paginated<AdminUserRow> | null>(null);
   const [listError, setListError] = useState('');
-  const [issued, setIssued] = useState<
-    (AdminCreateUserResponse & { reason: 'created' | 'reset' }) | null
-  >(null);
+  const [issued, setIssued] = useState<(AdminCreateUserResponse & { reason: 'created' | 'reset' }) | null>(null);
 
   const load = useCallback(() => {
     setListError('');
@@ -74,100 +90,80 @@ export function UsersManager() {
 
       {issued && <TemporaryPassword issued={issued} onClose={() => setIssued(null)} />}
 
-      <section className="rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-end">
-          <h2 className="flex-1 text-base font-semibold">Accounts</h2>
-          <Select
-            label="Role"
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold">Accounts</h2>
+            {data && (
+              <p className="mt-0.5 text-sm text-slate-500">
+                {data.total.toLocaleString()} account{data.total === 1 ? '' : 's'}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <Toolbar className="mb-4">
+          <Segmented
+            label="Filter by role"
             value={filterRole}
-            onChange={(e) => {
-              setFilterRole(e.target.value as Role | '');
+            onChange={(v) => {
+              setFilterRole(v);
               setPage(1);
             }}
-            className="sm:w-44"
-          >
-            <option value="">All</option>
-            {manageable.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
-          </Select>
-          <Field
-            label="Search"
-            placeholder="Name or email"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="sm:w-64"
+            options={[{ value: '' as Role | '', label: 'All' }, ...manageable.map((r) => ({ value: r as Role | '', label: ROLE_LABEL[r] }))]}
           />
-        </div>
+          <SearchInput label="Search accounts" value={search} onChange={setSearch} placeholder="Name or email" />
+        </Toolbar>
 
-        <div className="p-4">
+        <div className="space-y-4">
           <Alert>{listError}</Alert>
-        </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-2 font-medium">Name</th>
-                <th className="px-4 py-2 font-medium">Role</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium">Created by</th>
-                <th className="px-4 py-2 font-medium" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data?.items.map((row) => (
-                <UserRow
-                  key={row.id}
-                  row={row}
-                  isSelf={row.id === user?.id}
-                  onChanged={load}
-                  onReset={(res) => setIssued({ ...res, reason: 'reset' })}
-                />
-              ))}
-              {data && data.items.length === 0 && (
+          {data && data.items.length === 0 ? (
+            <EmptyState icon={Users} title="No accounts found" description="Try a different name, email or role." />
+          ) : (
+            <Table tableClassName="">
+              <thead className={tableHeadClass}>
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    No accounts found.
-                  </td>
+                  <th>Name</th>
+                  <th className="hidden md:table-cell">Role</th>
+                  <th className="hidden sm:table-cell">Status</th>
+                  <th className="hidden lg:table-cell">Created by</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              )}
-              {!data && !listError && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    Loading…
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data?.items.map((row) => (
+                  <UserRow
+                    key={row.id}
+                    row={row}
+                    isSelf={row.id === user?.id}
+                    onChanged={load}
+                    onReset={(res) => setIssued({ ...res, reason: 'reset' })}
+                  />
+                ))}
+                {!data &&
+                  !listError &&
+                  [0, 1, 2, 3, 4].map((i) => (
+                    <tr key={i} className={tableRowClass}>
+                      <td colSpan={5}>
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-9 w-9 rounded-full" />
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-3.5 w-40" />
+                            <Skeleton className="h-3 w-52" />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </Table>
+          )}
 
-        {data && data.total > data.pageSize && (
-          <div className="flex items-center justify-between border-t border-slate-200 p-4 text-sm">
-            <span className="text-slate-500">
-              Page {page} of {pages} · {data.total} accounts
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={page >= pages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
+          {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="accounts" />}
+        </div>
       </section>
     </div>
   );
@@ -209,26 +205,28 @@ function CreateUserForm({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6">
-      <h2 className="text-base font-semibold">Create an account</h2>
-      <p className="mt-1 text-sm text-slate-600">
-        A temporary password is generated. The person must change it at first sign-in.
-      </p>
+    <Card>
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+          <UserPlus className="h-4 w-4" aria-hidden />
+        </span>
+        <div>
+          <h2 className="text-[15px] font-semibold">Create an account</h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            A temporary password is generated. The person must change it at first sign-in.
+          </p>
+        </div>
+      </div>
       <form
         onSubmit={onSubmit}
-        className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_12rem_auto] sm:items-start"
+        className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_11rem_auto] lg:items-start"
         noValidate
       >
-        <Field
-          label="Full name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          error={errors.name}
-          required
-        />
+        <Field label="Full name" icon={User} value={name} onChange={(e) => setName(e.target.value)} error={errors.name} required />
         <Field
           label="Email"
           type="email"
+          icon={Mail}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={errors.email}
@@ -242,13 +240,15 @@ function CreateUserForm({
           ))}
         </Select>
         <Button type="submit" loading={loading} className="sm:mt-[1.6rem]">
-          Create
+          Create account
         </Button>
       </form>
-      <div className="mt-3">
-        <Alert>{formError}</Alert>
-      </div>
-    </section>
+      {formError && (
+        <div className="mt-4">
+          <Alert>{formError}</Alert>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -261,34 +261,38 @@ function TemporaryPassword({
 }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6" role="status">
-      <h3 className="font-semibold text-emerald-900">
-        {issued.reason === 'created' ? 'Account created' : 'Password reset'} for {issued.user.name}{' '}
-        ({ROLE_LABEL[issued.user.role]})
+    <div className="animate-fade-in rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6" role="status">
+      <h3 className="flex items-center gap-2 font-semibold text-emerald-900">
+        <Check className="h-4 w-4" aria-hidden />
+        {issued.reason === 'created' ? 'Account created' : 'Password reset'} for {issued.user.name} ({ROLE_LABEL[issued.user.role]})
       </h3>
       <p className="mt-1 text-sm text-emerald-800">
         Give them these sign-in details privately. The temporary password is shown only once.
       </p>
-      <div className="mt-4 grid gap-2 text-sm sm:grid-cols-[8rem_1fr]">
-        <span className="text-emerald-800">Email</span>
-        <span className="font-medium text-emerald-950">{issued.user.email}</span>
-        <span className="text-emerald-800">Temporary password</span>
-        <span className="flex flex-wrap items-center gap-3">
-          <code className="rounded bg-white px-2 py-1 font-mono text-base text-emerald-950">
-            {issued.temporaryPassword}
-          </code>
-          <button
-            className="text-sm font-medium text-emerald-700 hover:text-emerald-900"
-            onClick={async () => {
-              await navigator.clipboard.writeText(issued.temporaryPassword).catch(() => undefined);
-              setCopied(true);
-            }}
-          >
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-        </span>
-      </div>
-      <Button variant="secondary" className="mt-5" onClick={onClose}>
+      <dl className="mt-4 divide-y divide-emerald-200/70 rounded-xl border border-emerald-200 bg-white text-sm">
+        <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <dt className="text-slate-500">Email</dt>
+          <dd className="font-medium text-slate-900">{issued.user.email}</dd>
+        </div>
+        <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <dt className="text-slate-500">Temporary password</dt>
+          <dd className="flex items-center gap-2">
+            <code className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[15px] text-slate-900">{issued.temporaryPassword}</code>
+            <button
+              type="button"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50 hover:text-emerald-900"
+              onClick={async () => {
+                await navigator.clipboard.writeText(issued.temporaryPassword).catch(() => undefined);
+                setCopied(true);
+              }}
+            >
+              {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </dd>
+        </div>
+      </dl>
+      <Button type="button" variant="secondary" className="mt-5" onClick={onClose}>
         Done
       </Button>
     </div>
@@ -310,8 +314,7 @@ function UserRow({
   const [error, setError] = useState('');
 
   async function toggle() {
-    if (row.isActive && !confirm(`Disable ${row.name}? They will be signed out on every device.`))
-      return;
+    if (row.isActive && !confirm(`Disable ${row.name}? They will be signed out on every device.`)) return;
     setBusy('status');
     setError('');
     try {
@@ -325,12 +328,7 @@ function UserRow({
   }
 
   async function reset() {
-    if (
-      !confirm(
-        `Reset ${row.name}'s password? They will be signed out and must use the new temporary password.`,
-      )
-    )
-      return;
+    if (!confirm(`Reset ${row.name}'s password? They will be signed out and must use the new temporary password.`)) return;
     setBusy('reset');
     setError('');
     try {
@@ -344,35 +342,46 @@ function UserRow({
   }
 
   return (
-    <tr className={cn(!row.isActive && 'bg-slate-50 text-slate-500')}>
-      <td className="px-4 py-3">
-        <p className="font-medium text-slate-900">{row.name}</p>
-        <p className="text-xs text-slate-500">{row.email}</p>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+    <tr className={cn(tableRowClass, !row.isActive && 'bg-slate-50/70')}>
+      <td>
+        <div className="flex items-center gap-3">
+          <Avatar name={row.name} className={cn(!row.isActive && 'opacity-50 grayscale')} />
+          <div className="min-w-0">
+            <p className={cn('truncate font-medium', row.isActive ? 'text-slate-900' : 'text-slate-500')}>
+              {row.name}
+              {isSelf && <span className="ml-1.5 text-xs font-normal text-slate-400">(you)</span>}
+            </p>
+            <p className="truncate text-xs text-slate-500">{row.email}</p>
+            <div className="mt-1 flex flex-wrap gap-1.5 sm:hidden">
+              <StatusBadge row={row} />
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 md:hidden">{ROLE_LABEL[row.role]}</p>
+            {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+          </div>
+        </div>
       </td>
-      <td className="px-4 py-3">{ROLE_LABEL[row.role]}</td>
-      <td className="px-4 py-3">
+      <td className="hidden text-slate-700 md:table-cell">{ROLE_LABEL[row.role]}</td>
+      <td className="hidden sm:table-cell">
         <StatusBadge row={row} />
       </td>
-      <td className="px-4 py-3 text-xs text-slate-500">{row.createdBy?.name ?? 'Self sign-up'}</td>
-      <td className="px-4 py-3 text-right">
+      <td className="hidden text-xs text-slate-500 lg:table-cell">{row.createdBy?.name ?? 'Self sign-up'}</td>
+      <td className="text-right">
         {!isSelf && (
           <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              className="px-2 py-1 text-xs"
-              loading={busy === 'reset'}
-              onClick={reset}
-            >
-              Reset password
+            <Button type="button" variant="ghost" size="sm" icon={KeyRound} loading={busy === 'reset'} onClick={reset} aria-label="Reset password">
+              <span className="hidden xl:inline">Reset password</span>
             </Button>
             <Button
+              type="button"
               variant="ghost"
-              className={cn('px-2 py-1 text-xs', row.isActive && 'text-red-600 hover:bg-red-50')}
+              size="sm"
+              icon={row.isActive ? PowerOff : Power}
+              className={cn(row.isActive && 'text-red-600 hover:bg-red-50 hover:text-red-700')}
               loading={busy === 'status'}
               onClick={toggle}
+              aria-label={row.isActive ? 'Disable account' : 'Enable account'}
             >
-              {row.isActive ? 'Disable' : 'Enable'}
+              <span className="hidden xl:inline">{row.isActive ? 'Disable' : 'Enable'}</span>
             </Button>
           </div>
         )}
@@ -382,10 +391,16 @@ function UserRow({
 }
 
 function StatusBadge({ row }: { row: AdminUserRow }) {
-  const [label, style] = !row.isActive
-    ? ['Disabled', 'bg-slate-200 text-slate-700']
-    : row.mustChangePassword
-      ? ['Awaiting first sign-in', 'bg-amber-100 text-amber-800']
-      : ['Active', 'bg-emerald-100 text-emerald-800'];
-  return <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', style)}>{label}</span>;
+  if (!row.isActive) return <Badge dot>Disabled</Badge>;
+  if (row.mustChangePassword)
+    return (
+      <Badge tone="amber" dot>
+        Awaiting first sign-in
+      </Badge>
+    );
+  return (
+    <Badge tone="green" dot>
+      Active
+    </Badge>
+  );
 }

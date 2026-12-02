@@ -1,16 +1,37 @@
 'use client';
 
 import { formatLkr, MEDIUM_LABEL, type CatalogCourseDetail } from '@lms/shared';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock3,
+  Eye,
+  GraduationCap,
+  Languages,
+  Layers,
+  Lock,
+  PlayCircle,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Spinner } from '@/components/ui';
+import { Alert, Avatar, Badge, Button, buttonClass, Skeleton } from '@/components/ui';
 import { ViewerBadge } from '@/features/courses/components/CatalogCard';
+import { CourseCover } from '@/features/courses/components/CourseCover';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
+import { cn } from '@/lib/utils';
 
-const linkButton =
-  'inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition';
+const backLink = (
+  <Link
+    href="/student/courses"
+    className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+  >
+    <ArrowLeft className="h-4 w-4" aria-hidden />
+    Browse courses
+  </Link>
+);
 
 export default function Page() {
   const { courseId } = useParams<{ courseId: string }>();
@@ -26,18 +47,26 @@ export default function Page() {
   if (error && !course) {
     return (
       <div className="space-y-4">
+        {backLink}
         <Alert>{error}</Alert>
-        <Link href="/student/courses" className="text-sm font-medium text-indigo-600">
-          ← Browse courses
-        </Link>
       </div>
     );
   }
-  if (!course) return <Spinner />;
+  if (!course) {
+    return (
+      <div className="space-y-6" role="status" aria-label="Loading">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-52 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    );
+  }
 
   const v = course.viewer;
   const free = course.priceCents === 0;
+  const enrolled = v.status === 'enrolled';
   const lessonCount = course.units.reduce((n, u) => n + u.lessons.length, 0);
+  const previewCount = course.units.reduce((n, u) => n + u.lessons.filter((l) => l.isFreePreview).length, 0);
 
   async function enrollFree() {
     setEnrolling(true);
@@ -54,115 +83,220 @@ export default function Page() {
   }
 
   return (
-    <div className="space-y-6">
-      <Link href="/student/courses" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
-        ← Browse courses
-      </Link>
+    <div className="space-y-8">
+      {backLink}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="min-w-0 space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      {/* Hero */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{course.title}</h1>
+              {course.subject && <Badge tone="brand">{course.subject}</Badge>}
+              {course.grade && <Badge>{course.grade}</Badge>}
               <ViewerBadge course={course} />
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {[course.grade, course.subject, course.medium && MEDIUM_LABEL[course.medium]].filter(Boolean).join(' · ')}
-            </p>
-            <p className="mt-1 text-sm text-slate-500">Teacher: {course.teacher.name}</p>
-            {course.description && <p className="mt-4 whitespace-pre-line text-sm text-slate-700">{course.description}</p>}
-          </section>
+            <h1 className="mt-4 text-2xl font-semibold leading-tight sm:text-3xl">{course.title}</h1>
+            {course.description && (
+              <p className="mt-3 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed text-slate-600">
+                {course.description}
+              </p>
+            )}
+            <div className="mt-6 flex items-center gap-3">
+              <Avatar name={course.teacher.name} />
+              <div>
+                <p className="text-xs text-slate-500">Instructor</p>
+                <p className="text-sm font-semibold">{course.teacher.name}</p>
+              </div>
+            </div>
+            <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-t border-slate-200/70 pt-5 text-sm">
+              <Meta icon={Layers} label={`${course.units.length} unit${course.units.length === 1 ? '' : 's'}`} />
+              <Meta icon={PlayCircle} label={`${lessonCount} lesson${lessonCount === 1 ? '' : 's'}`} />
+              {course.medium && <Meta icon={Languages} label={`${MEDIUM_LABEL[course.medium]} medium`} />}
+              {previewCount > 0 && !enrolled && (
+                <Meta icon={Eye} label={`${previewCount} free preview${previewCount === 1 ? '' : 's'}`} />
+              )}
+            </dl>
+          </div>
+          <CourseCover
+            id={course.id}
+            title={course.title}
+            subject={course.subject}
+            grade={course.grade}
+            size="lg"
+            className="hidden min-h-full xl:block"
+          />
+        </div>
+      </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="font-semibold">Course content</h2>
-              <p className="text-sm text-slate-500">
-                {course.units.length} unit{course.units.length === 1 ? '' : 's'} · {lessonCount} lesson{lessonCount === 1 ? '' : 's'}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Modules */}
+        <section className="min-w-0">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">Course content</h2>
+              <p className="mt-0.5 text-sm text-slate-500">
+                {course.units.length} unit{course.units.length === 1 ? '' : 's'} · {lessonCount} lesson
+                {lessonCount === 1 ? '' : 's'}
               </p>
             </div>
-            <ol className="divide-y divide-slate-100">
-              {course.units.map((u, ui) => (
-                <li key={u.id} className="px-5 py-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Unit {ui + 1}</p>
-                  <p className="font-medium">{u.title}</p>
-                  <ul className="mt-2 space-y-1">
-                    {u.lessons.map((l) => {
-                      const open = l.hasVideo && (v.status === 'enrolled' || l.isFreePreview);
-                      return (
-                        <li key={l.id} className="flex items-center gap-2 text-sm">
-                          <span className="w-4 text-center text-xs text-slate-400" aria-hidden>
-                            {open ? '•' : '🔒'}
-                          </span>
-                          {open ? (
-                            <Link href={`/student/learn/${l.id}`} className="text-indigo-700 hover:underline">
-                              {l.title}
-                            </Link>
-                          ) : (
-                            <span className="text-slate-600">{l.title}</span>
+          </div>
+          <ol className="space-y-4">
+            {course.units.map((u, ui) => (
+              <li key={u.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+                <div className="flex items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-5 py-3.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+                    {ui + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{u.title}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-500">
+                    {u.lessons.length} lesson{u.lessons.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <ul className="divide-y divide-slate-200/60">
+                  {u.lessons.map((l) => {
+                    const open = l.hasVideo && (enrolled || l.isFreePreview);
+                    const state = !l.hasVideo ? 'soon' : open ? (l.isFreePreview && !enrolled ? 'preview' : 'open') : 'locked';
+                    const row = (
+                      <>
+                        <LessonIcon state={state} />
+                        <span
+                          className={cn(
+                            'min-w-0 flex-1 truncate text-sm',
+                            state === 'locked' || state === 'soon' ? 'text-slate-500' : 'font-medium text-slate-900',
                           )}
-                          {l.isFreePreview && v.status !== 'enrolled' && <Badge tone="indigo">Free preview</Badge>}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
+                        >
+                          {l.title}
+                        </span>
+                        {state === 'preview' && <Badge tone="brand">Free preview</Badge>}
+                        {state === 'soon' && <span className="text-xs text-slate-400">Coming soon</span>}
+                      </>
+                    );
+                    return (
+                      <li key={l.id}>
+                        {open ? (
+                          <Link
+                            href={`/student/learn/${l.id}`}
+                            className="group flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50/80"
+                          >
+                            {row}
+                          </Link>
+                        ) : (
+                          <div className="flex items-center gap-3 px-5 py-3">{row}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-        <aside className="h-fit space-y-4 rounded-2xl border border-slate-200 bg-white p-6 lg:sticky lg:top-6">
-          <p className="text-3xl font-semibold">{formatLkr(course.priceCents)}</p>
-          {!free && <p className="-mt-3 text-sm text-slate-500">One payment · full course access</p>}
-          <Alert>{error}</Alert>
+        {/* Enrolment card */}
+        <aside className="space-y-4 xl:sticky xl:top-8">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+            {enrolled ? (
+              <div className="flex items-center gap-2 text-emerald-700">
+                <CheckCircle2 className="h-5 w-5" aria-hidden />
+                <p className="text-[15px] font-semibold">You’re enrolled</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-3xl font-semibold tracking-tight">{formatLkr(course.priceCents)}</p>
+                <p className="mt-1 text-sm text-slate-500">{free ? 'Free course · enroll instantly' : 'One payment · full course access'}</p>
+              </>
+            )}
 
-          {v.status === 'enrolled' && (
-            <>
-              <Alert kind="success">You’re enrolled in this course.</Alert>
-              {v.firstLessonId && (
-                <Link href={`/student/learn/${v.firstLessonId}`} className={`${linkButton} bg-indigo-600 text-white hover:bg-indigo-700`}>
+            <div className="mt-5 space-y-3">
+              <Alert>{error}</Alert>
+
+              {enrolled && v.firstLessonId && (
+                <Link href={`/student/learn/${v.firstLessonId}`} className={buttonClass('primary', 'lg', 'w-full')}>
+                  <PlayCircle className="h-4 w-4" aria-hidden />
                   Start learning
                 </Link>
               )}
-            </>
-          )}
 
-          {v.status === 'pending' && (
-            <Alert kind="info">
-              Your payment slip is being checked. You’ll get access as soon as an admin approves it.{' '}
-              <Link href="/student/payments" className="font-medium underline">
-                View payments
-              </Link>
-            </Alert>
-          )}
+              {v.status === 'pending' && (
+                <Alert kind="info">
+                  Your payment slip is being checked. You’ll get access as soon as an admin approves it.{' '}
+                  <Link href="/student/payments" className="font-semibold underline underline-offset-2">
+                    View payments
+                  </Link>
+                </Alert>
+              )}
 
-          {v.status === 'rejected' && (
-            <Alert>
-              Your last payment slip was rejected{v.rejectReason ? `: ${v.rejectReason}` : '.'} You can upload a new one.
-            </Alert>
-          )}
+              {v.status === 'rejected' && (
+                <Alert kind="warning">
+                  Your last payment slip was rejected{v.rejectReason ? `: ${v.rejectReason}` : '.'} You can upload a new one.
+                </Alert>
+              )}
 
-          {(v.status === 'none' || v.status === 'rejected') &&
-            (free ? (
-              <Button className="w-full" loading={enrolling} onClick={enrollFree}>
-                Enroll for free
-              </Button>
-            ) : (
-              <Link href={`/student/checkout/${course.id}`} className={`${linkButton} bg-indigo-600 text-white hover:bg-indigo-700`}>
-                {v.status === 'rejected' ? 'Upload a new slip' : 'Enroll — pay by bank slip'}
-              </Link>
-            ))}
+              {(v.status === 'none' || v.status === 'rejected') &&
+                (free ? (
+                  <Button className="w-full" size="lg" loading={enrolling} onClick={enrollFree}>
+                    Enroll for free
+                  </Button>
+                ) : (
+                  <Link href={`/student/checkout/${course.id}`} className={buttonClass('primary', 'lg', 'w-full')}>
+                    {v.status === 'rejected' ? 'Upload a new slip' : 'Enroll — pay by bank slip'}
+                  </Link>
+                ))}
 
-          {v.status !== 'enrolled' && v.firstLessonId && (
-            <Link
-              href={`/student/learn/${v.firstLessonId}`}
-              className={`${linkButton} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
-            >
-              Watch free preview
-            </Link>
-          )}
+              {!enrolled && v.firstLessonId && (
+                <Link href={`/student/learn/${v.firstLessonId}`} className={buttonClass('secondary', 'lg', 'w-full')}>
+                  <Eye className="h-4 w-4" aria-hidden />
+                  Watch free preview
+                </Link>
+              )}
+            </div>
+
+            <ul className="mt-6 space-y-2.5 border-t border-slate-200/70 pt-5 text-sm text-slate-600">
+              <li className="flex items-center gap-2.5">
+                <PlayCircle className="h-4 w-4 text-slate-400" aria-hidden />
+                {lessonCount} video lesson{lessonCount === 1 ? '' : 's'}
+              </li>
+              <li className="flex items-center gap-2.5">
+                <GraduationCap className="h-4 w-4 text-slate-400" aria-hidden />
+                Taught by {course.teacher.name}
+              </li>
+              <li className="flex items-center gap-2.5">
+                <ShieldCheck className="h-4 w-4 text-slate-400" aria-hidden />
+                Watch on the web and Android app
+              </li>
+            </ul>
+          </div>
         </aside>
       </div>
     </div>
+  );
+}
+
+function Meta({ icon: Icon, label }: { icon: typeof Layers; label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-slate-600">
+      <Icon className="h-4 w-4 text-slate-400" aria-hidden />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function LessonIcon({ state }: { state: 'open' | 'preview' | 'locked' | 'soon' }) {
+  const Icon = state === 'locked' ? Lock : state === 'soon' ? Clock3 : PlayCircle;
+  return (
+    <span
+      className={cn(
+        'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
+        state === 'open' && 'bg-brand-50 text-brand-600',
+        state === 'preview' && 'bg-brand-50 text-brand-600',
+        state === 'locked' && 'bg-slate-100 text-slate-400',
+        state === 'soon' && 'bg-slate-100 text-slate-400',
+      )}
+      aria-label={state === 'locked' ? 'Locked' : state === 'soon' ? 'Coming soon' : 'Available'}
+    >
+      <Icon className="h-3.5 w-3.5" />
+    </span>
   );
 }
