@@ -1,15 +1,18 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import type { Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   isAdminRole,
-  SLIP_MAX_BYTES,
+  SLIP_DAILY_LIMIT,
   type AdminPaymentListQuery,
   type AdminPaymentRow,
   type Paginated,
@@ -23,15 +26,7 @@ import { PrismaService } from '../../../database/prisma.service';
 import { AuditService } from '../../audit/audit.service';
 import { EnrollmentsService } from '../../enrollments/enrollments.service';
 import { StorageService } from '../../storage/storage.service';
-
-/** Real file type from the first bytes; the browser-sent type and file name are ignored. */
-function sniff(buf: Buffer): { mime: string; ext: string } | null {
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
-  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
-    return { mime: 'image/png', ext: 'png' };
-  if (buf.length >= 5 && buf.subarray(0, 5).toString('latin1') === '%PDF-') return { mime: 'application/pdf', ext: 'pdf' };
-  return null;
-}
+import { inspectSlip } from './slip-inspector';
 
 const rowInclude = {
   course: { select: { id: true, title: true } },
@@ -44,7 +39,8 @@ const paymentNotFound = () => new NotFoundException({ code: 'PAYMENT_NOT_FOUND',
 
 /**
  * Manual (bank deposit / transfer) payments:
- * 1. Student uploads a slip (JPG/PNG/PDF, ≤5 MB, type checked from content) → PENDING_REVIEW.
+ * 1. Student uploads a slip → PENDING_REVIEW. slip-inspector.ts checks the real type, size, image
+ *    dimensions and PDF contents (no scripts / attachments / encryption). Max SLIP_DAILY_LIMIT a day.
  *    One pending slip per course; the same file can't be submitted twice (SHA-256).
  * 2. Admin approves → SUCCESS + enrollment in one transaction, or rejects with a reason.
  * The amount owed always comes from the course price; the slip amount is what the student typed.
@@ -62,12 +58,18 @@ export class ManualPaymentService {
     if (!file?.buffer?.length) {
       throw new BadRequestException({ code: 'SLIP_REQUIRED', message: 'Attach a photo or PDF of your slip', fieldErrors: { slip: ['Attach a photo or PDF of your slip'] } });
     }
-    if (file.size > SLIP_MAX_BYTES) {
-      throw new BadRequestException({ code: 'SLIP_TOO_LARGE', message: 'The slip must be 5 MB or smaller', fieldErrors: { slip: ['The slip must be 5 MB or smaller'] } });
+    const type = inspectSlip(file.buffer);
+    if (!type.ok) {
+      throw new BadRequestException({ code: type.code, message: type.message, fieldErrors: { slip: [type.message] } });
     }
-    const type = sniff(file.buffer);
-    if (!type) {
-      throw new BadRequestException({ code: 'SLIP_TYPE', message: 'Upload a JPG, PNG or PDF', fieldErrors: { slip: ['Upload a JPG, PNG or PDF'] } });
+    const today = await this.prisma.payment.count({
+      where: { studentId: actor.id, method: 'MANUAL', createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+    });
+    if (today >= SLIP_DAILY_LIMIT) {
+      throw new HttpException(
+        { code: 'SLIP_DAILY_LIMIT', message: 'You’ve uploaded too many slips today. Please try again tomorrow.' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     const course = await this.prisma.course.findFirst({ where: { id: input.courseId, isPublished: true } });
@@ -137,10 +139,13 @@ export class ManualPaymentService {
   }
 
   /** The slip file, for its student or an admin. */
-  async slip(actor: RequestUser, paymentId: string): Promise<StreamableFile> {
+  async slip(actor: RequestUser, paymentId: string, res: Response): Promise<StreamableFile> {
     const p = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!p || (p.studentId !== actor.id && !isAdminRole(actor.role))) throw paymentNotFound();
     if (!p.slipStorageKey || !p.slipMimeType) throw new NotFoundException({ code: 'NO_SLIP', message: 'No slip for this payment' });
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     return new StreamableFile(this.storage.read(p.slipStorageKey), {
       type: p.slipMimeType,
       disposition: `inline; filename="slip-${p.id}.${p.slipMimeType === 'application/pdf' ? 'pdf' : p.slipMimeType.split('/')[1]}"`,

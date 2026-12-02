@@ -9,12 +9,13 @@ import {
   Put,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import {
   adminPaymentListSchema,
   bankDetailsSchema,
@@ -81,8 +82,8 @@ export class PaymentsController {
   }
 
   @Get('payments/:id/slip')
-  slip(@CurrentUser() actor: RequestUser, @Param('id') id: string) {
-    return this.manual.slip(actor, id);
+  slip(@CurrentUser() actor: RequestUser, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.manual.slip(actor, id, res);
   }
 
   @Get('admin/payments')
