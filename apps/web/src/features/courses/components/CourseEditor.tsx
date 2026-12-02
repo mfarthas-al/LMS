@@ -1,13 +1,30 @@
 'use client';
 
 import { formatLkr, MEDIUM_LABEL, unitSchema, type ManagedCourse, type ManagedLesson, type ManagedUnit } from '@lms/shared';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  EyeOff,
+  Layers,
+  Pencil,
+  PlayCircle,
+  Plus,
+  Send,
+  Trash2,
+  TriangleAlert,
+  Video,
+  VideoOff,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Field, Spinner } from '@/components/ui';
+import { Alert, Avatar, Badge, Button, EmptyState, Field, Skeleton } from '@/components/ui';
 import { coursesApi } from '@/lib/api';
 import { apiErrors, validate } from '@/lib/forms';
 import { cn } from '@/lib/utils';
+import { CourseCover } from './CourseCover';
 import { CourseDetailsForm } from './CourseDetailsForm';
 import { LessonForm } from './LessonForm';
 import { PlayableThumbnail, VideoEmbed } from './VideoPreview';
@@ -20,6 +37,18 @@ type Editing =
   | { kind: 'new-lesson'; unitId: string }
   | { kind: 'lesson'; lessonId: string }
   | null;
+
+function BackLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+      All courses
+    </Link>
+  );
+}
 
 /**
  * Course page for its teacher (full editing) and for admins (read-only, can unpublish).
@@ -55,18 +84,25 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
   if (loadError) {
     return (
       <div className="space-y-4">
+        <BackLink href={backHref} />
         <Alert>{loadError}</Alert>
-        <Link href={backHref} className="text-sm font-medium text-indigo-600">
-          ← Back to courses
-        </Link>
       </div>
     );
   }
-  if (!course) return <Spinner />;
+  if (!course) {
+    return (
+      <div className="space-y-6" role="status" aria-label="Loading">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-44 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
+      </div>
+    );
+  }
 
   const lessonCount = course.units.reduce((n, u) => n + u.lessons.length, 0);
   const videoCount = course.units.reduce((n, u) => n + u.lessons.filter((l) => l.youtubeVideoId).length, 0);
   const edit = course.canEdit;
+  const meta = [course.grade, course.subject, course.medium && MEDIUM_LABEL[course.medium]].filter(Boolean).join(' · ');
 
   async function togglePublish() {
     if (!course) return;
@@ -95,57 +131,81 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
   }
 
   return (
-    <div className="space-y-6">
-      <Link href={backHref} className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
-        ← All courses
-      </Link>
+    <div className="space-y-8">
+      <BackLink href={backHref} />
 
       {/* Header */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div className="flex flex-col gap-6 p-6 sm:p-7 md:flex-row md:items-start">
+          <CourseCover
+            id={course.id}
+            title={course.title}
+            subject={course.subject}
+            grade={course.grade}
+            className="hidden aspect-[4/3] w-44 shrink-0 rounded-xl md:block"
+          />
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{course.title}</h1>
-              {course.isPublished ? <Badge tone="green">Published</Badge> : <Badge tone="amber">Draft</Badge>}
+              {course.isPublished ? (
+                <Badge tone="green" dot>
+                  Published
+                </Badge>
+              ) : (
+                <Badge tone="amber" dot>
+                  Draft
+                </Badge>
+              )}
+              <span className="text-xs font-medium uppercase tracking-[0.06em] text-slate-500">
+                {meta || 'No grade or subject yet'}
+              </span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {[course.grade, course.subject, course.medium && MEDIUM_LABEL[course.medium]].filter(Boolean).join(' · ') ||
-                'No grade or subject yet'}
-              {' · '}
-              <span className="font-medium text-slate-900">{formatLkr(course.priceCents)}</span>
-            </p>
-            {!edit && <p className="mt-1 text-sm text-slate-500">Teacher: {course.teacher.name}</p>}
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+            <h1 className="mt-2.5 text-2xl font-semibold leading-tight">{course.title}</h1>
+            {course.description && editing?.kind !== 'details' && (
+              <p className="mt-2 line-clamp-3 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                {course.description}
+              </p>
+            )}
+            <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <Stat icon={Layers} label={`${course.units.length} unit${course.units.length === 1 ? '' : 's'}`} />
+              <Stat icon={PlayCircle} label={`${lessonCount} lesson${lessonCount === 1 ? '' : 's'}`} />
+              <Stat icon={Video} label={`${videoCount} with video`} />
+              <span className="font-semibold text-slate-900">{course.priceCents === 0 ? 'Free' : formatLkr(course.priceCents)}</span>
+            </dl>
+            {!edit && (
+              <div className="mt-4 flex items-center gap-2 text-sm text-slate-600">
+                <Avatar name={course.teacher.name} size="sm" />
+                Teacher: <span className="font-medium text-slate-900">{course.teacher.name}</span>
+              </div>
+            )}
+            <div className={cn('flex flex-wrap gap-2', (edit || course.isPublished) && 'mt-6 border-t border-slate-200/70 pt-5')}>
             {edit && editing?.kind !== 'details' && (
-              <Button variant="secondary" onClick={() => setEditing({ kind: 'details' })}>
+              <Button variant="secondary" icon={Pencil} onClick={() => setEditing({ kind: 'details' })}>
                 Edit details
               </Button>
             )}
             {(edit || course.isPublished) && (
               <Button
                 variant={course.isPublished ? 'secondary' : 'primary'}
+                icon={course.isPublished ? EyeOff : Send}
                 loading={busy === 'publish'}
                 onClick={togglePublish}
               >
                 {course.isPublished ? 'Unpublish' : 'Publish'}
               </Button>
             )}
+            </div>
           </div>
         </div>
 
-        {course.description && editing?.kind !== 'details' && (
-          <p className="mt-4 whitespace-pre-line text-sm text-slate-700">{course.description}</p>
-        )}
-
         {edit && !course.isPublished && videoCount === 0 && (
-          <div className="mt-4">
+          <div className="border-t border-slate-200/70 px-6 py-4 sm:px-7">
             <Alert kind="info">Add at least one lesson with a video, then publish so students can find this course.</Alert>
           </div>
         )}
 
         {editing?.kind === 'details' && (
-          <div className="mt-6 border-t border-slate-100 pt-6">
+          <div className="border-t border-slate-200/70 bg-slate-50/50 p-6 sm:p-7">
+            <h2 className="mb-4 text-[15px] font-semibold">Course details</h2>
             <CourseDetailsForm
               initial={course}
               submitLabel="Save details"
@@ -165,33 +225,41 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
       <section className="space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold">Content</h2>
-            <p className="text-sm text-slate-500">
+            <h2 className="text-base font-semibold">Course content</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
               {course.units.length} unit{course.units.length === 1 ? '' : 's'} · {lessonCount} lesson
               {lessonCount === 1 ? '' : 's'} · {videoCount} with video
             </p>
           </div>
           {edit && editing?.kind !== 'new-unit' && (
-            <Button onClick={() => setEditing({ kind: 'new-unit' })}>Add unit</Button>
+            <Button icon={Plus} onClick={() => setEditing({ kind: 'new-unit' })}>
+              Add unit
+            </Button>
           )}
         </div>
 
         {editing?.kind === 'new-unit' && (
-          <UnitTitleForm
-            submitLabel="Add unit"
-            onCancel={() => setEditing(null)}
-            onSubmit={async (title) => {
-              if (await run('new-unit', () => coursesApi.addUnit(course.id, title))) setEditing(null);
-            }}
-          />
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+            <UnitTitleForm
+              submitLabel="Add unit"
+              onCancel={() => setEditing(null)}
+              onSubmit={async (title) => {
+                if (await run('new-unit', () => coursesApi.addUnit(course.id, title))) setEditing(null);
+              }}
+            />
+          </div>
         )}
 
         {course.units.length === 0 && editing?.kind !== 'new-unit' && (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-            {edit
-              ? 'Split the course into units (e.g. months or chapters), then add lessons to each unit.'
-              : 'This course has no content yet.'}
-          </div>
+          <EmptyState
+            icon={Layers}
+            title={edit ? 'Add your first unit' : 'No content yet'}
+            description={
+              edit
+                ? 'Split the course into units (e.g. months or chapters), then add lessons to each unit.'
+                : 'This course has no content yet.'
+            }
+          />
         )}
 
         {course.units.map((unit, ui) => (
@@ -231,25 +299,44 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
       </section>
 
       {edit && (
-        <section className="rounded-2xl border border-red-200 bg-white p-6">
-          <h2 className="text-base font-semibold text-red-700">Delete course</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            {course.hasStudents
-              ? 'Students have paid for this course, so it can’t be deleted. Unpublish it to hide it instead.'
-              : 'Removes the course with all its units and lessons. Videos stay on YouTube.'}
-          </p>
-          <Button
-            variant="danger"
-            className="mt-4"
-            disabled={course.hasStudents}
-            loading={busy === 'delete'}
-            onClick={deleteCourse}
-          >
-            Delete course
-          </Button>
+        <section className="rounded-2xl border border-red-200 bg-white p-6 shadow-card">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
+                <TriangleAlert className="h-4 w-4" aria-hidden />
+              </span>
+              <div>
+                <h2 className="text-[15px] font-semibold text-slate-900">Delete course</h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  {course.hasStudents
+                    ? 'Students have paid for this course, so it can’t be deleted. Unpublish it to hide it instead.'
+                    : 'Removes the course with all its units and lessons. Videos stay on YouTube.'}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="danger"
+              icon={Trash2}
+              className="shrink-0"
+              disabled={course.hasStudents}
+              loading={busy === 'delete'}
+              onClick={deleteCourse}
+            >
+              Delete course
+            </Button>
+          </div>
         </section>
       )}
     </div>
+  );
+}
+
+function Stat({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-slate-600">
+      <Icon className="h-4 w-4 text-slate-400" aria-hidden />
+      {label}
+    </span>
   );
 }
 
@@ -291,8 +378,8 @@ function UnitCard({
   const adding = editing?.kind === 'new-lesson' && editing.unitId === unit.id;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-4 py-3 sm:px-5">
         {renaming ? (
           <div className="flex-1">
             <UnitTitleForm
@@ -306,35 +393,37 @@ function UnitCard({
           </div>
         ) : (
           <>
-            <div className="min-w-[12rem] flex-1">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Unit {index + 1}</p>
-              <h3 className="break-words font-semibold">{unit.title}</h3>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+              {index + 1}
+            </span>
+            <div className="min-w-[10rem] flex-1">
+              <h3 className="break-words text-[15px] font-semibold">{unit.title}</h3>
+              <p className="text-xs text-slate-500">
+                {unit.lessons.length} lesson{unit.lessons.length === 1 ? '' : 's'}
+              </p>
             </div>
             {edit && (
-              <div className="flex items-center gap-1">
-                <IconButton label="Move unit up" disabled={first || !!busy} onClick={() => onMove(-1)}>↑</IconButton>
-                <IconButton label="Move unit down" disabled={last || !!busy} onClick={() => onMove(1)}>↓</IconButton>
-                <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })}>
-                  Rename
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-                  loading={busy === `unit-del-${unit.id}`}
+              <div className="flex items-center gap-0.5">
+                <IconButton icon={ArrowUp} label="Move unit up" disabled={first || !!busy} onClick={() => onMove(-1)} />
+                <IconButton icon={ArrowDown} label="Move unit down" disabled={last || !!busy} onClick={() => onMove(1)} />
+                <IconButton icon={Pencil} label="Rename unit" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })} />
+                <IconButton
+                  icon={Trash2}
+                  label="Delete unit"
+                  tone="danger"
+                  disabled={busy === `unit-del-${unit.id}`}
                   onClick={onDelete}
-                >
-                  Delete
-                </Button>
+                />
               </div>
             )}
           </>
         )}
       </div>
 
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-slate-200/60">
         {unit.lessons.map((lesson, li) =>
           editing?.kind === 'lesson' && editing.lessonId === lesson.id ? (
-            <li key={lesson.id} className="p-4">
+            <li key={lesson.id} className="p-4 sm:p-5">
               <LessonForm
                 initial={lesson}
                 submitLabel="Save lesson"
@@ -343,63 +432,73 @@ function UnitCard({
               />
             </li>
           ) : (
-            <li key={lesson.id} className="px-4 py-3">
-             <div className="flex flex-wrap items-center gap-3">
-              <span className="w-6 text-center text-sm text-slate-400">{li + 1}</span>
-              {lesson.youtubeVideoId ? (
-                <PlayableThumbnail
-                  videoId={lesson.youtubeVideoId}
-                  label={playing === lesson.id ? `Close video: ${lesson.title}` : `Play video: ${lesson.title}`}
-                  onClick={() => setPlaying(playing === lesson.id ? null : lesson.id)}
-                />
-              ) : (
-                <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded bg-slate-100 text-[10px] text-slate-400">
-                  No video
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
+            <li key={lesson.id} className="px-4 py-3 transition-colors hover:bg-slate-50/50 sm:px-5">
+              <div className="flex items-center gap-3">
+                <span className="hidden w-5 shrink-0 text-center text-xs font-medium tabular-nums text-slate-400 sm:block">
+                  {li + 1}
+                </span>
                 {lesson.youtubeVideoId ? (
-                  <button
-                    type="button"
+                  <PlayableThumbnail
+                    videoId={lesson.youtubeVideoId}
+                    label={playing === lesson.id ? `Close video: ${lesson.title}` : `Play video: ${lesson.title}`}
                     onClick={() => setPlaying(playing === lesson.id ? null : lesson.id)}
-                    className="block max-w-full truncate text-left text-sm font-medium text-slate-900 hover:text-indigo-700"
-                  >
-                    {lesson.title}
-                  </button>
+                    className="hidden h-12 w-20 sm:block"
+                  />
                 ) : (
-                  <p className="truncate text-sm font-medium text-slate-900">{lesson.title}</p>
+                  <div className="hidden h-12 w-20 shrink-0 sm:flex items-center justify-center rounded-md bg-slate-100 text-slate-400 ring-1 ring-inset ring-slate-200">
+                    <VideoOff className="h-4 w-4" aria-label="No video" />
+                  </div>
                 )}
-                <div className="mt-0.5 flex flex-wrap gap-1.5">
-                  {lesson.isFreePreview && <Badge tone="indigo">Free preview</Badge>}
-                  {!lesson.youtubeVideoId && <Badge tone="amber">Video missing</Badge>}
+                <div className="min-w-0 flex-1">
+                  {lesson.youtubeVideoId ? (
+                    <button
+                      type="button"
+                      onClick={() => setPlaying(playing === lesson.id ? null : lesson.id)}
+                      className="line-clamp-2 max-w-full text-left text-sm font-medium text-slate-900 hover:text-brand-700 sm:line-clamp-1"
+                    >
+                      {lesson.title}
+                    </button>
+                  ) : (
+                    <p className="line-clamp-2 text-sm font-medium text-slate-900 sm:line-clamp-1">{lesson.title}</p>
+                  )}
+                  {(lesson.isFreePreview || !lesson.youtubeVideoId) && (
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {lesson.isFreePreview && <Badge tone="brand">Free preview</Badge>}
+                      {!lesson.youtubeVideoId && (
+                        <Badge tone="amber" dot>
+                          Video missing
+                        </Badge>
+                      )}
+                    </div>
+                  )}
                 </div>
+                {edit && (
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <IconButton
+                      icon={ArrowUp}
+                      label="Move lesson up"
+                      disabled={li === 0 || !!busy}
+                      onClick={() => onMoveLesson(li, -1)}
+                    />
+                    <IconButton
+                      icon={ArrowDown}
+                      label="Move lesson down"
+                      disabled={li === unit.lessons.length - 1 || !!busy}
+                      onClick={() => onMoveLesson(li, 1)}
+                    />
+                    <IconButton icon={Pencil} label="Edit lesson" onClick={() => setEditing({ kind: 'lesson', lessonId: lesson.id })} />
+                    <IconButton
+                      icon={Trash2}
+                      label="Delete lesson"
+                      tone="danger"
+                      disabled={busy === `lesson-del-${lesson.id}`}
+                      onClick={() => onDeleteLesson(lesson)}
+                    />
+                  </div>
+                )}
               </div>
-              {edit && (
-                <div className="flex items-center gap-1">
-                  <IconButton label="Move lesson up" disabled={li === 0 || !!busy} onClick={() => onMoveLesson(li, -1)}>↑</IconButton>
-                  <IconButton
-                    label="Move lesson down"
-                    disabled={li === unit.lessons.length - 1 || !!busy}
-                    onClick={() => onMoveLesson(li, 1)}
-                  >
-                    ↓
-                  </IconButton>
-                  <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing({ kind: 'lesson', lessonId: lesson.id })}>
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-                    loading={busy === `lesson-del-${lesson.id}`}
-                    onClick={() => onDeleteLesson(lesson)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              )}
-             </div>
               {playing === lesson.id && lesson.youtubeVideoId && (
-                <div className="mt-3 max-w-2xl sm:ml-9">
+                <div className="mt-3 max-w-2xl sm:ml-8">
                   <VideoEmbed videoId={lesson.youtubeVideoId} title={lesson.title} />
                 </div>
               )}
@@ -407,17 +506,17 @@ function UnitCard({
           ),
         )}
         {unit.lessons.length === 0 && !adding && (
-          <li className="px-4 py-6 text-center text-sm text-slate-500">No lessons in this unit yet.</li>
+          <li className="px-5 py-8 text-center text-sm text-slate-500">No lessons in this unit yet.</li>
         )}
       </ul>
 
       {edit && (
-        <div className="border-t border-slate-100 p-4">
+        <div className="border-t border-slate-200/70 p-4 sm:px-5">
           {adding ? (
             <LessonForm submitLabel="Add lesson" onCancel={() => setEditing(null)} onSubmit={onAddLesson} />
           ) : (
-            <Button variant="secondary" onClick={() => setEditing({ kind: 'new-lesson', unitId: unit.id })}>
-              + Add lesson
+            <Button variant="secondary" size="sm" icon={Plus} onClick={() => setEditing({ kind: 'new-lesson', unitId: unit.id })}>
+              Add lesson
             </Button>
           )}
         </div>
@@ -452,7 +551,7 @@ function UnitTitleForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl bg-white sm:flex-row sm:items-start" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
       <Field
         label="Unit title"
         placeholder="e.g. January — Algebra"
@@ -475,15 +574,19 @@ function UnitTitleForm({
 }
 
 function IconButton({
+  icon: Icon,
   label,
   disabled,
   onClick,
-  children,
+  tone,
+  className,
 }: {
+  icon: LucideIcon;
   label: string;
   disabled?: boolean;
   onClick: () => void;
-  children: string;
+  tone?: 'danger';
+  className?: string;
 }) {
   return (
     <button
@@ -493,11 +596,14 @@ function IconButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'h-7 w-7 rounded-md text-sm text-slate-500 transition hover:bg-slate-100 hover:text-slate-900',
+        'flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition',
+        tone === 'danger' ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-slate-100 hover:text-slate-900',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30',
         'disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent',
+        className,
       )}
     >
-      {children}
+      <Icon className="h-4 w-4" aria-hidden />
     </button>
   );
 }

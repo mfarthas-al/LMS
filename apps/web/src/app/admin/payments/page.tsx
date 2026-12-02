@@ -1,18 +1,31 @@
 'use client';
 
 import { formatLkr, paymentRejectSchema, type AdminPaymentRow, type Paginated, type PaymentStatus } from '@lms/shared';
+import { Check, ChevronDown, CircleCheck, Receipt, SearchX, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Field } from '@/components/ui';
+import {
+  Alert,
+  Avatar,
+  Button,
+  EmptyState,
+  Field,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  Segmented,
+  Skeleton,
+  Toolbar,
+} from '@/components/ui';
 import { formatDate, PaymentStatusBadge, SlipViewer } from '@/features/payments/components/shared';
 import { enrollApi } from '@/lib/api';
 import { apiErrors, validate } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 
-const TABS: { status: PaymentStatus | ''; label: string }[] = [
-  { status: 'PENDING_REVIEW', label: 'To review' },
-  { status: 'SUCCESS', label: 'Approved' },
-  { status: 'REJECTED', label: 'Rejected' },
-  { status: '', label: 'All' },
+const TABS: { value: PaymentStatus | ''; label: string }[] = [
+  { value: 'PENDING_REVIEW', label: 'To review' },
+  { value: 'SUCCESS', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: '', label: 'All' },
 ];
 const PAGE_SIZE = 20;
 
@@ -45,84 +58,70 @@ export default function Page() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Payments</h1>
-        <p className="mt-1 text-sm text-slate-600">Check each bank slip against the course price, then approve or reject.</p>
-      </div>
+    <>
+      <PageHeader title="Payments" description="Check each bank slip against the course price, then approve or reject." />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
-          {TABS.map((t) => (
-            <button
-              key={t.label}
-              type="button"
-              onClick={() => {
-                setStatus(t.status);
-                setPage(1);
-                setOpen(null);
-              }}
-              className={cn(
-                'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition',
-                status === t.status ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <Field
-          label="Search"
-          placeholder="Student, email, course or reference"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="sm:w-72"
+      <Toolbar>
+        <Segmented
+          label="Payment status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+            setOpen(null);
+          }}
+          options={TABS}
         />
-      </div>
+        <SearchInput
+          label="Search payments"
+          value={search}
+          onChange={setSearch}
+          placeholder="Student, email, course or reference"
+        />
+      </Toolbar>
 
-      <Alert>{error}</Alert>
-      {!data && !error && <p className="py-10 text-center text-sm text-slate-500">Loading…</p>}
-      {data?.items.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
-          {status === 'PENDING_REVIEW' ? 'Nothing to review. 🎉' : 'No payments.'}
-        </div>
-      )}
-
-      <ul className="space-y-3">
-        {data?.items.map((p) => (
-          <PaymentCard
-            key={p.id}
-            payment={p}
-            open={open === p.id}
-            onToggle={() => setOpen(open === p.id ? null : p.id)}
-            onReviewed={() => {
-              setOpen(null);
-              load();
-            }}
-          />
-        ))}
-      </ul>
-
-      {data && data.total > data.pageSize && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-500">
-            Page {page} of {pages} · {data.total} payments
-          </span>
-          <div className="flex gap-2">
-            <Button variant="secondary" disabled={page <= 1} onClick={() => setPage((x) => x - 1)}>
-              Previous
-            </Button>
-            <Button variant="secondary" disabled={page >= pages} onClick={() => setPage((x) => x + 1)}>
-              Next
-            </Button>
+      <div className="space-y-5">
+        <Alert>{error}</Alert>
+        {!data && !error && (
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-[4.5rem] rounded-2xl" />
+            ))}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+        {data?.items.length === 0 &&
+          (query ? (
+            <EmptyState icon={SearchX} title="No payments match" description="Try a different name, email, course or reference." />
+          ) : status === 'PENDING_REVIEW' ? (
+            <EmptyState icon={CircleCheck} title="All caught up" description="No bank slips are waiting for review." />
+          ) : (
+            <EmptyState icon={Receipt} title="No payments" description="Payments with this status will appear here." />
+          ))}
+
+        {data && data.items.length > 0 && (
+          <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+            {data.items.map((p) => (
+              <PaymentRow
+                key={p.id}
+                payment={p}
+                open={open === p.id}
+                onToggle={() => setOpen(open === p.id ? null : p.id)}
+                onReviewed={() => {
+                  setOpen(null);
+                  load();
+                }}
+              />
+            ))}
+          </ul>
+        )}
+
+        {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="payments" />}
+      </div>
+    </>
   );
 }
 
-function PaymentCard({
+function PaymentRow({
   payment: p,
   open,
   onToggle,
@@ -169,56 +168,60 @@ function PaymentCard({
   }
 
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white">
-      <button type="button" onClick={onToggle} className="flex w-full flex-wrap items-start justify-between gap-3 p-5 text-left">
-        <div className="min-w-0">
-          <p className="font-semibold text-slate-900">{p.student.name}</p>
-          <p className="text-sm text-slate-500">{p.student.email}</p>
-          <p className="mt-1 text-sm text-slate-700">{p.course.title}</p>
+    <li className={cn(open && 'bg-slate-50/40')}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-slate-50/70 focus-visible:bg-slate-50 focus-visible:outline-none sm:gap-4 sm:px-5"
+      >
+        <Avatar name={p.student.name} className="hidden sm:inline-flex" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-slate-900">{p.student.name}</p>
+          <p className="truncate text-xs text-slate-500">{p.student.email}</p>
+          <p className="mt-1 truncate text-sm text-slate-700 md:hidden">{p.course.title}</p>
         </div>
-        <div className="flex flex-col items-end gap-1 text-right">
+        <p className="hidden min-w-0 flex-1 truncate text-sm text-slate-700 md:block">{p.course.title}</p>
+        <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+          <span className={cn('text-sm font-semibold tabular-nums', mismatch && 'text-red-600')}>
+            {formatLkr(p.slipAmountCents ?? p.amountCents)}
+          </span>
+          <span className="text-xs text-slate-500">{formatDate(p.createdAt)}</span>
+        </div>
+        <div className="hidden shrink-0 sm:block sm:w-28 sm:text-right">
           <PaymentStatusBadge status={p.status} />
-          <p className="text-sm font-semibold">{formatLkr(p.slipAmountCents ?? p.amountCents)}</p>
-          <p className="text-xs text-slate-400">Submitted {formatDate(p.createdAt)}</p>
         </div>
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 transition', open && 'rotate-180')} aria-hidden />
       </button>
 
       {open && (
-        <div className="grid gap-6 border-t border-slate-100 p-5 md:grid-cols-[1fr_18rem]">
+        <div className="grid gap-6 border-t border-slate-200/70 px-4 py-5 sm:px-5 md:grid-cols-[minmax(0,1fr)_19rem]">
           <SlipViewer paymentId={p.id} mimeType={p.slipMimeType} />
           <div className="space-y-4">
-            <dl className="grid grid-cols-[7rem_1fr] gap-y-1.5 text-sm">
-              <dt className="text-slate-500">Course price</dt>
-              <dd className="font-semibold">{formatLkr(p.amountCents)}</dd>
-              <dt className="text-slate-500">Slip amount</dt>
-              <dd className={cn('font-semibold', mismatch && 'text-red-600')}>
-                {p.slipAmountCents !== null ? formatLkr(p.slipAmountCents) : '—'}
-              </dd>
-              <dt className="text-slate-500">Reference</dt>
-              <dd className="break-all">{p.slipReference ?? '—'}</dd>
-              <dt className="text-slate-500">Paid on</dt>
-              <dd>{formatDate(p.paidAt)}</dd>
-              {p.reviewedBy && (
-                <>
-                  <dt className="text-slate-500">Reviewed by</dt>
-                  <dd>
-                    {p.reviewedBy.name}, {formatDate(p.reviewedAt)}
-                  </dd>
-                </>
-              )}
-              {p.rejectReason && (
-                <>
-                  <dt className="text-slate-500">Reason</dt>
-                  <dd>{p.rejectReason}</dd>
-                </>
-              )}
+            <div className="sm:hidden">
+              <PaymentStatusBadge status={p.status} />
+            </div>
+            <dl className="divide-y divide-slate-200/70 rounded-xl border border-slate-200 bg-white text-sm">
+              <Detail label="Course price" value={<span className="font-semibold">{formatLkr(p.amountCents)}</span>} />
+              <Detail
+                label="Slip amount"
+                value={
+                  <span className={cn('font-semibold', mismatch && 'text-red-600')}>
+                    {p.slipAmountCents !== null ? formatLkr(p.slipAmountCents) : '—'}
+                  </span>
+                }
+              />
+              <Detail label="Reference" value={<span className="break-all">{p.slipReference ?? '—'}</span>} />
+              <Detail label="Paid on" value={formatDate(p.paidAt)} />
+              {p.reviewedBy && <Detail label="Reviewed by" value={`${p.reviewedBy.name}, ${formatDate(p.reviewedAt)}`} />}
+              {p.rejectReason && <Detail label="Reason" value={p.rejectReason} />}
             </dl>
-            {mismatch && <Alert>The amount on the slip doesn’t match the course price.</Alert>}
+            {mismatch && <Alert kind="warning">The amount on the slip doesn’t match the course price.</Alert>}
             <Alert>{error}</Alert>
 
             {p.status === 'PENDING_REVIEW' &&
               (rejecting ? (
-                <div className="space-y-3">
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
                   <Field
                     label="Reason (the student sees this)"
                     placeholder="e.g. Amount doesn’t match, slip unreadable"
@@ -228,20 +231,20 @@ function PaymentCard({
                     autoFocus
                   />
                   <div className="flex gap-2">
-                    <Button variant="danger" loading={busy === 'reject'} onClick={reject}>
+                    <Button type="button" variant="danger" loading={busy === 'reject'} onClick={reject}>
                       Reject slip
                     </Button>
-                    <Button variant="secondary" onClick={() => setRejecting(false)}>
+                    <Button type="button" variant="secondary" onClick={() => setRejecting(false)}>
                       Cancel
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <Button loading={busy === 'approve'} disabled={!!busy} onClick={approve}>
+                  <Button type="button" icon={Check} loading={busy === 'approve'} disabled={!!busy} onClick={approve} className="flex-1 sm:flex-none">
                     Approve
                   </Button>
-                  <Button variant="secondary" disabled={!!busy} onClick={() => setRejecting(true)}>
+                  <Button type="button" variant="secondary" icon={X} disabled={!!busy} onClick={() => setRejecting(true)} className="flex-1 sm:flex-none">
                     Reject
                   </Button>
                 </div>
@@ -250,5 +253,14 @@ function PaymentCard({
         </div>
       )}
     </li>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 px-3.5 py-2.5">
+      <dt className="shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 text-right text-slate-900">{value}</dd>
+    </div>
   );
 }

@@ -305,7 +305,7 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
       className={cn(
-        'group relative w-full select-none overflow-hidden bg-black outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+        'group relative w-full select-none overflow-hidden bg-black outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
         fullscreen ? 'h-full' : 'aspect-video rounded-xl',
         pseudoFull && 'fixed inset-0 z-50 aspect-auto rounded-none',
       )}
@@ -408,7 +408,7 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
             value={Math.min(time, duration || 0)}
             onChange={(e) => seek(Number(e.target.value))}
             aria-label="Seek"
-            className="h-1 w-full cursor-pointer accent-indigo-400"
+            className="h-1 w-full cursor-pointer accent-brand-400"
           />
           <div className="mt-1.5 flex items-center gap-1 text-sm">
             <CtrlButton label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>

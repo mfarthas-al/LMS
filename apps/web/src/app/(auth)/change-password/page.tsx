@@ -1,6 +1,7 @@
 'use client';
 
 import { changePasswordSchema } from '@lms/shared';
+import { KeyRound } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -63,6 +64,7 @@ export default function Page() {
         <Field
           label={temporary ? 'Temporary password' : 'Current password'}
           type="password"
+          icon={KeyRound}
           autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
@@ -72,6 +74,7 @@ export default function Page() {
         <Field
           label="New password"
           type="password"
+          icon={KeyRound}
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
@@ -82,24 +85,25 @@ export default function Page() {
         <Field
           label="Confirm new password"
           type="password"
+          icon={KeyRound}
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           error={errors.confirm}
           required
         />
-        <Button type="submit" loading={loading} className="w-full">
+        <Button type="submit" size="lg" loading={loading} className="w-full">
           Save password
         </Button>
       </form>
 
       <div className="mt-6 flex justify-between text-sm">
         {!temporary && (
-          <button onClick={() => router.back()} className="font-medium text-slate-600 hover:text-slate-900">
+          <button type="button" onClick={() => router.back()} className="font-medium text-slate-600 hover:text-slate-900">
             Cancel
           </button>
         )}
-        <button onClick={logout} className="ml-auto font-medium text-indigo-600 hover:text-indigo-700">
+        <button type="button" onClick={logout} className="ml-auto font-medium text-brand-600 hover:text-brand-700">
           Sign out
         </button>
       </div>

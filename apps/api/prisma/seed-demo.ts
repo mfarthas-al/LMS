@@ -1,0 +1,220 @@
+/**
+ * LOCAL DEVELOPMENT ONLY: fills the database with realistic demo data so the UI can be
+ * developed and reviewed without creating everything by hand.
+ *
+ *   pnpm db:seed:demo
+ *
+ * Creates (once; re-running does nothing if the demo teacher already exists):
+ *   - demo.teacher@lms.local (TEACHER) with 6 published courses, units and lessons
+ *   - demo.student@lms.local (STUDENT) enrolled in two courses, with one payment in review
+ *     and one rejected
+ * Both accounts use DEMO_PASSWORD from .env. Refuses to run when NODE_ENV=production.
+ */
+import { PrismaClient } from '@prisma/client';
+import * as argon2 from 'argon2';
+import { passwordSchema } from '@lms/shared';
+
+const prisma = new PrismaClient();
+
+const TEACHER_EMAIL = 'demo.teacher@lms.local';
+const STUDENT_EMAIL = 'demo.student@lms.local';
+// Public demo video (Big Buck Bunny, Blender Foundation). Lessons need a video to be playable.
+const DEMO_VIDEO = 'aqz-KE-bpKQ';
+
+type DemoCourse = {
+  title: string;
+  description: string;
+  grade: string;
+  subject: string;
+  medium: 'SINHALA' | 'TAMIL' | 'ENGLISH';
+  priceCents: number;
+  units: { title: string; lessons: string[] }[];
+};
+
+const COURSES: DemoCourse[] = [
+  {
+    title: 'Combined Mathematics — Complete A/L Theory',
+    description:
+      'A structured path through the full A/L Combined Mathematics syllabus: pure mathematics and applied mathematics, with worked past-paper questions in every unit.',
+    grade: 'A/L 2027',
+    subject: 'Combined Mathematics',
+    medium: 'SINHALA',
+    priceCents: 350000,
+    units: [
+      { title: 'Functions and Graphs', lessons: ['Course introduction', 'Domain and range', 'Inverse functions', 'Graph transformations'] },
+      { title: 'Differentiation', lessons: ['Limits and continuity', 'First principles', 'Chain rule', 'Rates of change'] },
+      { title: 'Statics', lessons: ['Forces as vectors', 'Equilibrium of a particle', 'Friction'] },
+    ],
+  },
+  {
+    title: 'Physics for A/L — Mechanics and Waves',
+    description: 'Concept-first physics lessons with clear diagrams, practical examples and exam technique.',
+    grade: 'A/L 2027',
+    subject: 'Physics',
+    medium: 'ENGLISH',
+    priceCents: 300000,
+    units: [
+      { title: 'Measurement', lessons: ['Units and dimensions', 'Errors and uncertainty'] },
+      { title: 'Mechanics', lessons: ['Kinematics', 'Newton’s laws', 'Work, energy and power'] },
+      { title: 'Waves', lessons: ['Wave properties', 'Sound', 'Interference'] },
+    ],
+  },
+  {
+    title: 'O/L Science — Chemistry Essentials',
+    description: 'Everything you need for the chemistry section of O/L Science, explained step by step.',
+    grade: 'Grade 11',
+    subject: 'Science',
+    medium: 'TAMIL',
+    priceCents: 250000,
+    units: [
+      { title: 'Matter', lessons: ['States of matter', 'Atomic structure'] },
+      { title: 'Reactions', lessons: ['Chemical equations', 'Acids and bases', 'Revision quiz walkthrough'] },
+    ],
+  },
+  {
+    title: 'ICT Fundamentals',
+    description: 'A free starter course covering computer basics, the internet and safe online habits.',
+    grade: 'Grade 10',
+    subject: 'ICT',
+    medium: 'ENGLISH',
+    priceCents: 0,
+    units: [{ title: 'Getting started', lessons: ['What is a computer?', 'Files and folders', 'Staying safe online'] }],
+  },
+  {
+    title: 'English Language — O/L Writing Skills',
+    description: 'Essay structure, letters and comprehension practice for the O/L English paper.',
+    grade: 'Grade 11',
+    subject: 'English',
+    medium: 'ENGLISH',
+    priceCents: 200000,
+    units: [
+      { title: 'Writing', lessons: ['Planning an essay', 'Formal letters'] },
+      { title: 'Reading', lessons: ['Comprehension strategies', 'Summary writing'] },
+    ],
+  },
+  {
+    title: 'Biology A/L — Cell Biology and Genetics',
+    description: 'Detailed biology lessons with diagrams and model answers for structured and essay questions.',
+    grade: 'A/L 2026',
+    subject: 'Biology',
+    medium: 'SINHALA',
+    priceCents: 400000,
+    units: [
+      { title: 'The cell', lessons: ['Cell structure', 'Cell division'] },
+      { title: 'Genetics', lessons: ['Mendelian inheritance', 'DNA and protein synthesis'] },
+    ],
+  },
+];
+
+async function main() {
+  if (process.env.NODE_ENV === 'production') throw new Error('Demo data must never be seeded in production.');
+  const password = process.env.DEMO_PASSWORD;
+  if (!password) throw new Error('Set DEMO_PASSWORD in .env (used for the demo teacher and student).');
+  const strength = passwordSchema.safeParse(password);
+  if (!strength.success) {
+    throw new Error(`DEMO_PASSWORD is too weak: ${strength.error.issues.map((i) => i.message).join(', ')}`);
+  }
+
+  if (await prisma.user.findUnique({ where: { email: TEACHER_EMAIL } })) {
+    console.log('Demo data already exists — left unchanged.');
+    return;
+  }
+
+  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  const now = new Date();
+  const teacher = await prisma.user.create({
+    data: { email: TEACHER_EMAIL, name: 'Nimal Perera', role: 'TEACHER', passwordHash, passwordChangedAt: now, emailVerified: true },
+  });
+  const student = await prisma.user.create({
+    data: { email: STUDENT_EMAIL, name: 'Ayesha Fernando', role: 'STUDENT', passwordHash, passwordChangedAt: now, emailVerified: true },
+  });
+
+  const courseIds: string[] = [];
+  for (const c of COURSES) {
+    const course = await prisma.course.create({
+      data: {
+        teacherId: teacher.id,
+        title: c.title,
+        description: c.description,
+        grade: c.grade,
+        subject: c.subject,
+        medium: c.medium,
+        priceCents: c.priceCents,
+        isPublished: true,
+        publishedAt: now,
+        units: {
+          create: c.units.map((u, ui) => ({
+            title: u.title,
+            position: ui,
+            lessons: {
+              create: u.lessons.map((title, li) => ({
+                title,
+                position: li,
+                isFreePreview: ui === 0 && li === 0,
+                youtubeVideoId: DEMO_VIDEO,
+                description: li === 0 ? `Notes for “${title}”: key ideas, definitions and a short summary.` : null,
+              })),
+            },
+          })),
+        },
+      },
+    });
+    courseIds.push(course.id);
+  }
+  const [maths, physics, chemistry, ict] = courseIds as [string, string, string, string];
+
+  // Enrolled through an approved bank slip.
+  const approved = await prisma.payment.create({
+    data: {
+      studentId: student.id,
+      courseId: maths,
+      method: 'MANUAL',
+      status: 'SUCCESS',
+      amountCents: 350000,
+      slipAmountCents: 350000,
+      slipReference: 'BOC-204518',
+      paidAt: now,
+      reviewedAt: now,
+    },
+  });
+  await prisma.enrollment.create({ data: { studentId: student.id, courseId: maths, paymentId: approved.id } });
+  // Free course.
+  await prisma.enrollment.create({ data: { studentId: student.id, courseId: ict } });
+  // Waiting for an admin.
+  await prisma.payment.create({
+    data: {
+      studentId: student.id,
+      courseId: physics,
+      method: 'MANUAL',
+      status: 'PENDING_REVIEW',
+      amountCents: 300000,
+      slipAmountCents: 300000,
+      slipReference: 'COM-88231',
+      paidAt: now,
+    },
+  });
+  // Rejected.
+  await prisma.payment.create({
+    data: {
+      studentId: student.id,
+      courseId: chemistry,
+      method: 'MANUAL',
+      status: 'REJECTED',
+      amountCents: 250000,
+      slipAmountCents: 200000,
+      slipReference: 'SAM-1102',
+      paidAt: now,
+      reviewedAt: now,
+      rejectReason: 'The amount on the slip does not match the course fee.',
+    },
+  });
+
+  console.log(`Created demo data: ${TEACHER_EMAIL}, ${STUDENT_EMAIL} and ${COURSES.length} courses.`);
+}
+
+main()
+  .catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

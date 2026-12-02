@@ -1,40 +1,107 @@
 import { formatLkr, MEDIUM_LABEL, type CatalogCourse } from '@lms/shared';
+import { ArrowRight, Layers, PlayCircle } from 'lucide-react';
 import Link from 'next/link';
-import { Badge } from '@/components/ui';
+import { Avatar, Badge } from '@/components/ui';
+import { CourseCover } from './CourseCover';
 
 export function ViewerBadge({ course }: { course: CatalogCourse }) {
   switch (course.viewer.status) {
     case 'enrolled':
-      return <Badge tone="green">Enrolled</Badge>;
+      return (
+        <Badge tone="green" dot>
+          Enrolled
+        </Badge>
+      );
     case 'pending':
-      return <Badge tone="amber">Payment in review</Badge>;
+      return (
+        <Badge tone="amber" dot>
+          Payment in review
+        </Badge>
+      );
     case 'rejected':
-      return <Badge tone="slate">Payment rejected</Badge>;
+      return (
+        <Badge tone="red" dot>
+          Payment rejected
+        </Badge>
+      );
     default:
       return null;
   }
 }
 
+/** "Grade 11 · Mathematics · Sinhala" */
+export function courseMeta(course: Pick<CatalogCourse, 'grade' | 'subject' | 'medium'>) {
+  return [course.grade, course.subject, course.medium && MEDIUM_LABEL[course.medium]].filter(Boolean).join(' · ');
+}
+
+function actionLabel(course: CatalogCourse) {
+  switch (course.viewer.status) {
+    case 'enrolled':
+      return course.viewer.firstLessonId ? 'Continue learning' : 'View course';
+    case 'pending':
+      return 'View status';
+    case 'rejected':
+      return 'Upload new slip';
+    default:
+      return 'View course';
+  }
+}
+
 /** Course card for the student catalogue and "My courses". */
 export function CatalogCard({ course, href }: { course: CatalogCourse; href: string }) {
+  const enrolled = course.viewer.status === 'enrolled';
   return (
     <Link
       href={href}
-      className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-indigo-300 hover:shadow-sm"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
     >
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="line-clamp-2 font-semibold text-slate-900">{course.title}</h3>
-        <ViewerBadge course={course} />
+      <div className="relative">
+        <CourseCover
+          id={course.id}
+          title={course.title}
+          subject={course.subject}
+          grade={course.grade}
+          className="aspect-[16/9] w-full"
+        />
+        <div className="absolute right-3 top-3">
+          <ViewerBadge course={course} />
+        </div>
       </div>
-      <p className="mt-1 text-sm text-slate-500">
-        {[course.grade, course.subject, course.medium && MEDIUM_LABEL[course.medium]].filter(Boolean).join(' · ') || '—'}
-      </p>
-      <p className="mt-1 text-sm text-slate-500">by {course.teacher.name}</p>
-      <div className="mt-auto flex items-center justify-between pt-4 text-sm">
-        <span className="text-slate-500">
-          {course.lessonCount} lesson{course.lessonCount === 1 ? '' : 's'}
-        </span>
-        <span className="font-semibold text-slate-900">{formatLkr(course.priceCents)}</span>
+
+      <div className="flex flex-1 flex-col p-5">
+        {courseMeta(course) && (
+          <p className="truncate text-xs font-medium uppercase tracking-[0.06em] text-slate-500">{courseMeta(course)}</p>
+        )}
+        <h3 className="mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-brand-700">
+          {course.title}
+        </h3>
+        <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+          <Avatar name={course.teacher.name} size="sm" />
+          <span className="truncate">{course.teacher.name}</span>
+        </div>
+
+        <div className="mb-5 mt-4 flex items-center gap-4 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5">
+            <Layers className="h-3.5 w-3.5" aria-hidden />
+            {course.unitCount} unit{course.unitCount === 1 ? '' : 's'}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PlayCircle className="h-3.5 w-3.5" aria-hidden />
+            {course.lessonCount} lesson{course.lessonCount === 1 ? '' : 's'}
+          </span>
+        </div>
+
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200/70 pt-4">
+          {enrolled ? (
+            <span className="text-sm font-medium text-emerald-700">Full access</span>
+          ) : (
+            <span className="text-[15px] font-semibold text-slate-900">{formatLkr(course.priceCents)}</span>
+          )}
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600">
+            {actionLabel(course)}
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </span>
+        </div>
       </div>
     </Link>
   );

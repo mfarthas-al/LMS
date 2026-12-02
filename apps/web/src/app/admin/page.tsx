@@ -1,33 +1,182 @@
+'use client';
+
+import { formatLkr, type AdminPaymentRow } from '@lms/shared';
+import {
+  ArrowRight,
+  BookOpen,
+  CircleCheck,
+  CreditCard,
+  GraduationCap,
+  Presentation,
+  Receipt,
+  Settings,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { AccountPanel } from '@/components/auth/AccountPanel';
-import { WelcomeHeader } from '@/components/WelcomeHeader';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { Alert, Avatar, buttonClass, EmptyState, PageHeader, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { formatDate } from '@/features/payments/components/shared';
+import { authApi, coursesApi, enrollApi } from '@/lib/api';
+import { apiErrors } from '@/lib/forms';
+
+type Overview = {
+  students: number;
+  teachers: number;
+  published: number;
+  courses: number;
+  pendingTotal: number;
+  pending: AdminPaymentRow[];
+};
+
+const LINKS: { href: string; icon: LucideIcon; title: string; text: string }[] = [
+  { href: '/admin/users', icon: Users, title: 'Users', text: 'Create accounts, reset passwords and disable access.' },
+  { href: '/admin/courses', icon: BookOpen, title: 'Courses', text: 'Review every teacher’s courses and unpublish if needed.' },
+  { href: '/admin/payments', icon: CreditCard, title: 'Payments', text: 'Check bank slips and approve students for their courses.' },
+  { href: '/admin/settings', icon: Settings, title: 'Settings', text: 'The bank account students deposit course fees into.' },
+];
 
 export default function Page() {
+  const { user } = useAuth();
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    Promise.all([
+      authApi.admin.listUsers({ role: 'STUDENT', pageSize: 1 }),
+      authApi.admin.listUsers({ role: 'TEACHER', pageSize: 1 }),
+      coursesApi.list({ status: 'published', pageSize: 1 }),
+      coursesApi.list({ pageSize: 1 }),
+      enrollApi.admin.payments({ status: 'PENDING_REVIEW', pageSize: 5 }),
+    ]).then(
+      ([students, teachers, published, courses, pending]) =>
+        setData({
+          students: students.total,
+          teachers: teachers.total,
+          published: published.total,
+          courses: courses.total,
+          pendingTotal: pending.total,
+          pending: pending.items,
+        }),
+      (err) => setError(apiErrors(err).message),
+    );
+  }, []);
+
+  const firstName = user?.name.split(' ')[0];
+
   return (
     <>
-      <WelcomeHeader subtitle="Manage accounts and the platform." />
-      <Link
-        href="/admin/users"
-        className="mb-6 block rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-indigo-300 hover:shadow-sm"
-      >
-        <h2 className="text-base font-semibold">Users →</h2>
-        <p className="mt-1 text-sm text-slate-600">Create accounts, reset passwords and disable access.</p>
-      </Link>
-      <Link
-        href="/admin/courses"
-        className="mb-6 block rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-indigo-300 hover:shadow-sm"
-      >
-        <h2 className="text-base font-semibold">Courses →</h2>
-        <p className="mt-1 text-sm text-slate-600">Review every teacher’s courses and unpublish if needed.</p>
-      </Link>
-      <Link
-        href="/admin/payments"
-        className="mb-6 block rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-indigo-300 hover:shadow-sm"
-      >
-        <h2 className="text-base font-semibold">Payments →</h2>
-        <p className="mt-1 text-sm text-slate-600">Check bank slips and approve students for their courses.</p>
-      </Link>
-      <AccountPanel />
+      <PageHeader
+        eyebrow={new Date().toLocaleDateString('en-LK', { weekday: 'long', day: 'numeric', month: 'long' })}
+        title={`Welcome back${firstName ? `, ${firstName}` : ''}`}
+        description="Here’s what needs your attention across the platform."
+      />
+
+      <Alert>{error}</Alert>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {data ? (
+          <>
+            <StatCard
+              label="Payments in review"
+              value={data.pendingTotal}
+              icon={Receipt}
+              tone={data.pendingTotal > 0 ? 'amber' : 'green'}
+              hint={data.pendingTotal > 0 ? 'Waiting for approval' : 'All caught up'}
+            />
+            <StatCard label="Students" value={data.students.toLocaleString()} icon={GraduationCap} />
+            <StatCard label="Teachers" value={data.teachers.toLocaleString()} icon={Presentation} tone="slate" />
+            <StatCard
+              label="Published courses"
+              value={data.published}
+              icon={BookOpen}
+              tone="green"
+              hint={`${data.courses - data.published} in draft`}
+            />
+          </>
+        ) : (
+          !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[7.5rem] rounded-2xl" />)
+        )}
+      </div>
+
+      <div className="mt-10 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Review queue */}
+        <section className="min-w-0">
+          <SectionHeader
+            title="Needs review"
+            description="Bank slips waiting for approval, oldest first."
+            actions={
+              data && data.pendingTotal > 0 ? (
+                <Link href="/admin/payments" className={buttonClass('ghost', 'sm')}>
+                  Review all
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              ) : undefined
+            }
+          />
+          {!data && !error && (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-16 rounded-2xl" />
+              ))}
+            </div>
+          )}
+          {data && data.pending.length === 0 && (
+            <EmptyState icon={CircleCheck} title="All caught up" description="No bank slips are waiting for review." />
+          )}
+          {data && data.pending.length > 0 && (
+            <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+              {data.pending.map((p) => (
+                <li key={p.id}>
+                  <Link
+                    href="/admin/payments"
+                    className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50/70 sm:px-5"
+                  >
+                    <Avatar name={p.student.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">{p.student.name}</p>
+                      <p className="truncate text-xs text-slate-500">{p.course.title}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold tabular-nums">{formatLkr(p.slipAmountCents ?? p.amountCents)}</p>
+                      <p className="text-xs text-slate-500">{formatDate(p.createdAt)}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Shortcuts */}
+        <aside>
+          <SectionHeader title="Manage" />
+          <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+            {LINKS.map(({ href, icon: Icon, title, text }) => (
+              <li key={href}>
+                <Link href={href} className="group flex items-start gap-3 px-5 py-4 transition hover:bg-slate-50/70">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 group-hover:text-brand-700">{title}</p>
+                    <p className="text-xs leading-relaxed text-slate-500">{text}</p>
+                  </div>
+                  <ArrowRight className="mt-2 h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+
+      <section className="mt-12">
+        <SectionHeader title="Account & security" description="Your profile and the devices you’re signed in on." />
+        <AccountPanel />
+      </section>
     </>
   );
 }

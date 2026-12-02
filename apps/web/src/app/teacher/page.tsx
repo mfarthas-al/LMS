@@ -1,19 +1,196 @@
+'use client';
+
+import { formatLkr, type CourseSummary } from '@lms/shared';
+import { ArrowRight, BookOpen, CheckCircle2, Circle, FilePen, FolderPlus, Layers, PlayCircle, Plus, Send } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { AccountPanel } from '@/components/auth/AccountPanel';
-import { WelcomeHeader } from '@/components/WelcomeHeader';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { Alert, Badge, buttonClass, EmptyState, PageHeader, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { CourseCover } from '@/features/courses/components/CourseCover';
+import { coursesApi } from '@/lib/api';
+import { apiErrors } from '@/lib/forms';
+import { cn } from '@/lib/utils';
+
+type Overview = { courses: CourseSummary[]; total: number; published: number; drafts: number };
 
 export default function Page() {
+  const { user } = useAuth();
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    Promise.all([
+      coursesApi.list({ pageSize: 100 }),
+      coursesApi.list({ status: 'published', pageSize: 1 }),
+      coursesApi.list({ status: 'draft', pageSize: 1 }),
+    ]).then(
+      ([all, pub, draft]) => setData({ courses: all.items, total: all.total, published: pub.total, drafts: draft.total }),
+      (err) => setError(apiErrors(err).message),
+    );
+  }, []);
+
+  const lessons = data?.courses.reduce((n, c) => n + c.lessonCount, 0) ?? 0;
+  const units = data?.courses.reduce((n, c) => n + c.unitCount, 0) ?? 0;
+  const recent = data?.courses.slice(0, 5) ?? [];
+  const firstName = user?.name.split(' ')[0];
+
+  const steps = [
+    { done: (data?.total ?? 0) > 0, label: 'Create a course', text: 'Title, subject, grade and price.' },
+    { done: units > 0, label: 'Add units', text: 'Group lessons into chapters.' },
+    { done: lessons > 0, label: 'Add lessons', text: 'Paste an Unlisted YouTube link for each.' },
+    { done: (data?.published ?? 0) > 0, label: 'Publish', text: 'Students can find and enroll.' },
+  ];
+  const stepsDone = steps.filter((s) => s.done).length;
+
   return (
     <>
-      <WelcomeHeader subtitle="Build your courses and publish them for students." />
-      <Link
-        href="/teacher/courses"
-        className="mb-6 block rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-indigo-300 hover:shadow-sm"
-      >
-        <h2 className="text-base font-semibold">My courses →</h2>
-        <p className="mt-1 text-sm text-slate-600">Create courses, add units and YouTube lessons, and publish.</p>
-      </Link>
-      <AccountPanel />
+      <PageHeader
+        eyebrow="Teacher"
+        title={`Welcome back${firstName ? `, ${firstName}` : ''}`}
+        description="Build your courses and publish them for students."
+        actions={
+          <Link href="/teacher/courses/new" className={buttonClass('primary')}>
+            <Plus className="h-4 w-4" aria-hidden />
+            New course
+          </Link>
+        }
+      />
+
+      <Alert>{error}</Alert>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {data ? (
+          <>
+            <StatCard label="Courses" value={data.total} icon={BookOpen} />
+            <StatCard label="Published" value={data.published} icon={Send} tone="green" hint="Visible to students" />
+            <StatCard label="Drafts" value={data.drafts} icon={FilePen} tone="amber" hint="Only you can see these" />
+            <StatCard label="Lessons" value={lessons} icon={PlayCircle} tone="slate" hint={`Across ${units} unit${units === 1 ? '' : 's'}`} />
+          </>
+        ) : (
+          !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[7.5rem] rounded-2xl" />)
+        )}
+      </div>
+
+      <div className="mt-10 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Recent courses */}
+        <section className="min-w-0">
+          <SectionHeader
+            title="Your courses"
+            description="Open a course to edit units, lessons and publishing."
+            actions={
+              data && data.total > 0 ? (
+                <Link href="/teacher/courses" className={buttonClass('ghost', 'sm')}>
+                  View all
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              ) : undefined
+            }
+          />
+          {!data && !error && (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-20 rounded-2xl" />
+              ))}
+            </div>
+          )}
+          {data && recent.length === 0 && (
+            <EmptyState
+              icon={FolderPlus}
+              title="No courses yet"
+              description="Create your first course to start adding units and lessons."
+              action={
+                <Link href="/teacher/courses/new" className={buttonClass('primary')}>
+                  Create a course
+                </Link>
+              }
+            />
+          )}
+          {recent.length > 0 && (
+            <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+              {recent.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/teacher/courses/${c.id}`}
+                    className="group flex items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50/70 sm:px-5"
+                  >
+                    <CourseCover
+                      id={c.id}
+                      title={c.title}
+                      subject={c.subject}
+                      grade={c.grade}
+                      size="sm"
+                      className="hidden h-14 w-20 shrink-0 rounded-lg sm:block"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-brand-700">{c.title}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <Layers className="h-3.5 w-3.5" aria-hidden />
+                          {c.unitCount} unit{c.unitCount === 1 ? '' : 's'}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <PlayCircle className="h-3.5 w-3.5" aria-hidden />
+                          {c.lessonCount} lesson{c.lessonCount === 1 ? '' : 's'}
+                        </span>
+                        <span>{c.priceCents === 0 ? 'Free' : formatLkr(c.priceCents)}</span>
+                      </p>
+                    </div>
+                    {c.isPublished ? (
+                      <Badge tone="green" dot>
+                        Published
+                      </Badge>
+                    ) : (
+                      <Badge tone="amber" dot>
+                        Draft
+                      </Badge>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Publishing checklist */}
+        <aside className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[15px] font-semibold">Publishing checklist</h2>
+            <span className="text-xs font-medium text-slate-500">
+              {stepsDone}/{steps.length}
+            </span>
+          </div>
+          <div className="mt-3 h-1.5 rounded-full bg-slate-100">
+            <div
+              className="h-1.5 rounded-full bg-brand-600 transition-all"
+              style={{ width: `${(stepsDone / steps.length) * 100}%` }}
+            />
+          </div>
+          <ol className="mt-5 space-y-4">
+            {steps.map((s) => (
+              <li key={s.label} className="flex gap-3">
+                {s.done ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-label="Done" />
+                ) : (
+                  <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" aria-label="To do" />
+                )}
+                <div>
+                  <p className={cn('text-sm font-medium', s.done ? 'text-slate-500 line-through decoration-slate-300' : 'text-slate-900')}>
+                    {s.label}
+                  </p>
+                  <p className="text-xs text-slate-500">{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </aside>
+      </div>
+
+      <section className="mt-12">
+        <SectionHeader title="Account & security" description="Your profile and the devices you’re signed in on." />
+        <AccountPanel />
+      </section>
     </>
   );
 }

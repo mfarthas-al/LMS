@@ -6,15 +6,19 @@ import { Badge } from '@/components/ui';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 
-const STATUS: Partial<Record<PaymentStatus, { label: string; tone: 'slate' | 'green' | 'amber' | 'indigo' }>> = {
-  PENDING_REVIEW: { label: 'Waiting for review', tone: 'amber' },
+const STATUS: Partial<Record<PaymentStatus, { label: string; tone: 'slate' | 'green' | 'amber' | 'red' }>> = {
+  PENDING_REVIEW: { label: 'In review', tone: 'amber' },
   SUCCESS: { label: 'Approved', tone: 'green' },
-  REJECTED: { label: 'Rejected', tone: 'slate' },
+  REJECTED: { label: 'Rejected', tone: 'red' },
 };
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   const s = STATUS[status] ?? { label: status.toLowerCase(), tone: 'slate' as const };
-  return <Badge tone={s.tone}>{s.label}</Badge>;
+  return (
+    <Badge tone={s.tone} dot>
+      {s.label}
+    </Badge>
+  );
 }
 
 export function formatDate(iso: string | null) {
@@ -56,7 +60,7 @@ export function SlipViewer({ paymentId, mimeType }: { paymentId: string; mimeTyp
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="Payment slip" className="max-h-[32rem] w-full rounded-lg border border-slate-200 bg-slate-50 object-contain" />
       )}
-      <a href={url} target="_blank" rel="noopener" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+      <a href={url} target="_blank" rel="noopener" className="text-sm font-medium text-brand-600 hover:text-brand-700">
         Open full size ↗
       </a>
     </div>
