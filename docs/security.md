@@ -27,9 +27,22 @@
 - Prices always come from the database, never from the client.
 - Every approval/rejection is written to the append-only `AuditLog`.
 
-## Files (PDFs, slips)
-- Private bucket only. Access via **signed URLs (5 min)** after an access check.
-- Validate MIME type by content (not extension) and size limits; random storage keys.
+## Files (payment slips)
+Uploads are small and checked before they are stored (`apps/api/src/modules/payments/manual/slip-inspector.ts`):
+- **Real type from the file's bytes** — JPG, PNG or PDF only; the file name and browser-sent type are ignored.
+- **Small limits:** photos ≤ 2 MB, PDFs ≤ 1 MB (request size is capped at 2 MB before the body is read).
+  Photos are shrunk in the browser to 1600 px JPEG first (typically 100–500 KB), which also strips hidden
+  metadata such as GPS location.
+- **Images:** pixel dimensions read from the header; anything over 6000 px a side is rejected ("image bombs").
+- **PDFs:** rejected if password-protected, over 5 pages, or containing active content — JavaScript, launch
+  actions, embedded files, form submission/import, XFA, rich media. Compressed streams are decompressed (capped
+  at 16 MB to stop "zip bombs") and scanned too, and `#xx`-escaped names are decoded first.
+- **Abuse limits:** 30 uploads/min per IP, 10 slips per student per day, one pending slip per course, and the
+  same file (SHA-256) can't be submitted twice.
+- **Storage & viewing:** files live outside the web root under random keys and are only served by an API route
+  after an access check (the student who uploaded it, or an admin), with `Content-Security-Policy: sandbox`,
+  `nosniff` and `no-store`, so a file can't run scripts on our origin.
+- Production: move storage to a private S3/R2 bucket; consider adding a malware scan (e.g. ClamAV) on upload.
 
 ## Video protection (YouTube)
 What is enforced (`apps/api/src/modules/video-access`, `apps/web/src/components/video-player`):

@@ -2,8 +2,9 @@
 
 import {
   formatLkr,
-  SLIP_MAX_BYTES,
+  SLIP_IMAGE_MAX_BYTES,
   SLIP_MIME_TYPES,
+  SLIP_PDF_MAX_BYTES,
   slipUploadSchema,
   type BankDetails,
   type CatalogCourseDetail,
@@ -13,6 +14,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Spinner } from '@/components/ui';
 import { enrollApi } from '@/lib/api';
+import { compressImage } from '@/lib/compress-image';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 
 function today() {
@@ -52,18 +54,27 @@ export default function Page() {
     setFormError('');
     const { data, errors } = validate(slipUploadSchema, { courseId, reference, amount, paidAt });
     if (!file) errors.slip = 'Attach a photo or PDF of your slip';
-    else if (file.size > SLIP_MAX_BYTES) errors.slip = 'The slip must be 5 MB or smaller';
     else if (!(SLIP_MIME_TYPES as readonly string[]).includes(file.type)) errors.slip = 'Upload a JPG, PNG or PDF';
+    else if (file.type === 'application/pdf' && file.size > SLIP_PDF_MAX_BYTES)
+      errors.slip = `PDFs must be ${SLIP_PDF_MAX_BYTES / 1024 / 1024} MB or smaller. Upload a photo or screenshot instead.`;
     setErrors(errors);
     if (!data || !file || Object.values(errors).some(Boolean)) return;
+
+    setLoading(true);
+    // Photos are shrunk (and stripped of hidden metadata) before they leave the device.
+    const upload = file.type.startsWith('image/') ? await compressImage(file) : file;
+    if (upload.type.startsWith('image/') && upload.size > SLIP_IMAGE_MAX_BYTES) {
+      setErrors({ slip: `This photo is too large (max ${SLIP_IMAGE_MAX_BYTES / 1024 / 1024} MB). Take a new photo.` });
+      setLoading(false);
+      return;
+    }
 
     const form = new FormData();
     form.set('courseId', courseId);
     form.set('reference', reference);
     form.set('amount', amount);
     form.set('paidAt', paidAt);
-    form.set('slip', file);
-    setLoading(true);
+    form.set('slip', upload);
     try {
       await enrollApi.submitSlip(form);
       router.replace('/student/payments?submitted=1');
@@ -133,8 +144,11 @@ export default function Page() {
               <Alert>{formError}</Alert>
               <div className="space-y-1.5">
                 <label htmlFor="slip" className="block text-sm font-medium text-slate-700">
-                  Slip (photo or PDF, up to 5 MB)
+                  Slip — photo, screenshot or PDF
                 </label>
+                <p className="text-sm text-slate-500">
+                  Photos are shrunk automatically. PDFs up to {SLIP_PDF_MAX_BYTES / 1024 / 1024} MB, without passwords.
+                </p>
                 <input
                   id="slip"
                   type="file"
