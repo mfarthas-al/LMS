@@ -21,7 +21,7 @@ const courseFields = {
   subject: optionalText(80),
   medium: z.enum(MEDIUMS).nullable().optional(),
   priceCents: z
-    .number({ invalid_type_error: 'Enter a price' })
+    .number({ error: 'Enter a price' })
     .int('Use whole cents')
     .min(0, 'Price cannot be negative')
     .max(MAX_PRICE_CENTS, 'Price is too high'),

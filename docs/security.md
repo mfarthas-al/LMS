@@ -79,5 +79,12 @@ or **Mux**. Only `VideoAccessService.start` and the player component need to cha
 - Global rate limiting (stricter on auth routes).
 - Env validated at boot — the API refuses to start with missing or weak secrets.
 - Errors never return stack traces to clients.
-- CI runs `pnpm audit` and gitleaks secret scanning; Dependabot keeps deps updated.
+- CI runs `pnpm audit --audit-level=high` and gitleaks secret scanning; Dependabot keeps deps updated.
+- Vulnerable transitive packages are pinned to patched versions with `pnpm.overrides` in the root
+  `package.json` (multer, body-parser, lodash, glob, tmp, picomatch, cross-spawn, @xmldom/xmldom, postcss).
+  Each pin stays within the major version the parent package expects. Remove a pin once the parent ships
+  the fix itself.
+- Known gap: the Expo SDK 52 mobile toolchain (`@expo/cli`, `expo-asset`) depends on `tar` 6 and
+  `image-size` 1. The fixes are in new major versions it can't use, so they will be resolved by upgrading
+  the Expo SDK. These packages run only on developer/build machines, not in the API, web app or mobile app.
 - Containers run as non-root.
