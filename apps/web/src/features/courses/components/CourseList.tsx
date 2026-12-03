@@ -3,7 +3,8 @@
 import { formatLkr, MEDIUM_LABEL, type CourseSummary, type Paginated } from '@lms/shared';
 import { FolderPlus, Layers, PlayCircle, SearchX } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import {
   Alert,
   Avatar,
@@ -23,9 +24,20 @@ import { apiErrors } from '@/lib/forms';
 const PAGE_SIZE = 12;
 
 /** Teacher: their own courses. Admin: every course, with the teacher's name. */
-export function CourseList({ basePath, showTeacher }: { basePath: string; showTeacher?: boolean }) {
+export function CourseList(props: { basePath: string; showTeacher?: boolean }) {
+  return (
+    <Suspense>
+      <CourseListInner {...props} />
+    </Suspense>
+  );
+}
+
+function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeacher?: boolean }) {
+  const urlQuery = useSearchParams().get('q') ?? '';
   const [status, setStatus] = useState<'' | 'draft' | 'published'>('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlQuery);
+  // The top-bar search navigates here with ?q=.
+  useEffect(() => setSearch(urlQuery), [urlQuery]);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paginated<CourseSummary> | null>(null);

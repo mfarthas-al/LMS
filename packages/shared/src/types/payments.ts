@@ -21,6 +21,10 @@ export interface CatalogCourse {
   teacher: { id: string; name: string };
   unitCount: number;
   lessonCount: number;
+  /** Students with active access. */
+  enrolledCount: number;
+  /** Total video length in seconds, once lesson durations are recorded (YouTube Data API). */
+  durationSeconds?: number | null;
   viewer: ViewerCourseState;
 }
 

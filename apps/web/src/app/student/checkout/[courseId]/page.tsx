@@ -123,7 +123,7 @@ export default function Page() {
           <Alert kind="info">{blocked}</Alert>
         </div>
       ) : (
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-6">
             <Step n={1} icon={Landmark} title="Pay into this account">
               {bank ? (

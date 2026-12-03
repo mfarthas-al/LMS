@@ -56,7 +56,7 @@ export default function Page() {
   const unitIndex = units.findIndex((u) => u.lessons.some((l) => l.id === lesson.id));
 
   return (
-    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-6">
         {/* Header */}
         <div>

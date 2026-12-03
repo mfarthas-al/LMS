@@ -3,7 +3,11 @@
 import type { Role } from '@lms/shared';
 import {
   BookOpen,
+  CalendarDays,
   Compass,
+  Heart,
+  LifeBuoy,
+  UserPlus,
   CreditCard,
   GraduationCap,
   LayoutDashboard,
@@ -20,6 +24,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { RequireAuth } from '@/components/auth/RequireAuth';
+import { NotificationsMenu, ProfileMenu, TopBar } from '@/components/shell/TopBar';
 import { Avatar } from '@/components/ui';
 import { ROLE_HOME, ROLE_LABEL } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -37,7 +42,13 @@ const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/payments', label: 'Payments', icon: CreditCard },
     ],
   },
-  { label: 'Platform', items: [{ href: '/admin/settings', label: 'Settings', icon: Settings }] },
+  {
+    label: 'Platform',
+    items: [
+      { href: '/admin/calendar', label: 'Calendar', icon: CalendarDays },
+      { href: '/admin/settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ];
 
 /** `also`: other paths that belong to an item (for highlighting). */
@@ -47,15 +58,31 @@ const NAV: Record<Role, NavGroup[]> = {
     {
       label: 'Learning',
       items: [
+        { href: '/student/courses', label: 'Explore', icon: Compass, also: ['/student/checkout'] },
         { href: '/student/my-courses', label: 'My courses', icon: BookOpen, also: ['/student/learn'] },
-        { href: '/student/courses', label: 'Browse courses', icon: Compass, also: ['/student/checkout'] },
+        { href: '/student/saved', label: 'Saved', icon: Heart },
+        { href: '/student/calendar', label: 'Calendar', icon: CalendarDays },
       ],
     },
     { label: 'Account', items: [{ href: '/student/payments', label: 'Payments', icon: CreditCard }] },
+    {
+      label: 'Support',
+      items: [
+        { href: '/student/invite', label: 'Invite a friend', icon: UserPlus },
+        { href: '/student/help', label: 'Help center', icon: LifeBuoy },
+      ],
+    },
   ],
   TEACHER: [
     { items: [{ href: '/teacher', label: 'Dashboard', icon: LayoutDashboard }] },
-    { label: 'Teaching', items: [{ href: '/teacher/courses', label: 'My courses', icon: Library }] },
+    {
+      label: 'Teaching',
+      items: [
+        { href: '/teacher/courses', label: 'My courses', icon: Library },
+        { href: '/teacher/calendar', label: 'Calendar', icon: CalendarDays },
+      ],
+    },
+    { label: 'Support', items: [{ href: '/teacher/help', label: 'Help center', icon: LifeBuoy }] },
   ],
   ADMIN: ADMIN_NAV,
   SUPER_ADMIN: ADMIN_NAV,
@@ -111,7 +138,10 @@ function ShellChrome({ children }: { children: ReactNode }) {
           <Menu className="h-5 w-5" />
         </button>
         <Brand href={ROLE_HOME[user.role]} />
-        <Avatar name={user.name} size="sm" />
+        <div className="flex items-center gap-1">
+          <NotificationsMenu />
+          <ProfileMenu compact />
+        </div>
       </header>
 
       {/* Mobile drawer */}
@@ -133,7 +163,10 @@ function ShellChrome({ children }: { children: ReactNode }) {
       )}
 
       <main className="lg:pl-64">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">{children}</div>
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-6">
+          <TopBar />
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -176,19 +209,19 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
                       href={n.href}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+                        'group relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-brand-50 text-brand-700'
+                          ? 'bg-brand-gradient text-white shadow-glow'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
                       )}
                     >
                       {isActive && (
-                        <span className="absolute -left-3 top-1.5 h-6 w-[3px] rounded-r-full bg-brand-600" aria-hidden />
+                        <span className="absolute -left-3 top-1.5 h-7 w-[3px] rounded-r-full bg-brand-600" aria-hidden />
                       )}
                       <n.icon
                         className={cn(
                           'h-[18px] w-[18px] shrink-0',
-                          isActive ? 'text-brand-600' : 'text-slate-400 group-hover:text-slate-600',
+                          isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600',
                         )}
                         aria-hidden
                       />

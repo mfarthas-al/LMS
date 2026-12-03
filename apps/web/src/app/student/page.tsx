@@ -1,22 +1,19 @@
 'use client';
 
 import { formatLkr, type CatalogCourse, type StudentPayment } from '@lms/shared';
-import { ArrowRight, BookOpen, Clock, Compass, CreditCard, Layers, PlayCircle, Receipt } from 'lucide-react';
+import { ArrowRight, BookOpen, Clock, Compass, Heart, PlayCircle, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AccountPanel } from '@/components/auth/AccountPanel';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Avatar, buttonClass, EmptyState, PageHeader, SectionHeader, Skeleton, StatCard } from '@/components/ui';
-import { courseMeta } from '@/features/courses/components/CatalogCard';
-import { CourseCover } from '@/features/courses/components/CourseCover';
+import { buttonClass } from '@/components/button-class';
+import { Alert, EmptyState, Skeleton, StatCard } from '@/components/ui';
+import { CourseTable } from '@/features/extras/CourseTable';
+import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
+import { useSaved } from '@/features/extras/saved';
+import { MonthCalendar } from '@/features/extras/widgets';
 import { formatDate, PaymentStatusBadge } from '@/features/payments/components/shared';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-}
 
 function learnHref(c: CatalogCourse) {
   return c.viewer.firstLessonId ? `/student/learn/${c.viewer.firstLessonId}` : `/student/courses/${c.id}`;
@@ -24,6 +21,7 @@ function learnHref(c: CatalogCourse) {
 
 export default function Page() {
   const { user } = useAuth();
+  const saved = useSaved(user?.id);
   const [courses, setCourses] = useState<CatalogCourse[] | null>(null);
   const [payments, setPayments] = useState<StudentPayment[] | null>(null);
   const [error, setError] = useState('');
@@ -34,191 +32,125 @@ export default function Page() {
   }, []);
 
   const lessons = courses?.reduce((n, c) => n + c.lessonCount, 0) ?? 0;
-  const units = courses?.reduce((n, c) => n + c.unitCount, 0) ?? 0;
   const inReview = payments?.filter((p) => p.status === 'PENDING_REVIEW').length ?? 0;
   const featured = courses?.[0];
+  const firstName = user?.name.split(' ')[0] ?? '';
 
   return (
-    <>
-      <PageHeader
-        eyebrow={new Date().toLocaleDateString('en-LK', { weekday: 'long', month: 'long', day: 'numeric' })}
-        title={`${greeting()}, ${user?.name.split(' ')[0] ?? ''}`}
-        description="Pick up where you left off, or find something new to learn."
-        actions={
-          <Link href="/student/courses" className={buttonClass('secondary')}>
-            <Compass className="h-4 w-4" aria-hidden />
-            Browse courses
-          </Link>
-        }
-      />
-
-      <Alert>{error}</Alert>
-
-      {/* Key statistics */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label="Enrolled courses" value={courses ? courses.length : '–'} icon={BookOpen} />
-        <StatCard label="Lessons unlocked" value={courses ? lessons : '–'} icon={PlayCircle} tone="slate" />
-        <StatCard label="Units" value={courses ? units : '–'} icon={Layers} tone="slate" />
-        <StatCard
-          label="Payments in review"
-          value={payments ? inReview : '–'}
-          icon={Clock}
-          tone={inReview > 0 ? 'amber' : 'slate'}
-          hint={inReview > 0 ? 'Access starts once an admin approves' : 'Nothing waiting'}
-        />
-      </div>
-
-      <div className="mt-10 grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-10">
-          {/* Continue learning */}
-          <section>
-            <SectionHeader title="Continue learning" />
-            {!courses && !error ? (
-              <Skeleton className="h-48 rounded-2xl" />
-            ) : featured ? (
-              <Link
-                href={learnHref(featured)}
-                className="group grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:border-slate-300 hover:shadow-raised sm:grid-cols-[16rem_1fr]"
-              >
-                <CourseCover
-                  id={featured.id}
-                  title={featured.title}
-                  subject={featured.subject}
-                  grade={featured.grade}
-                  size="lg"
-                  className="aspect-[16/9] sm:aspect-auto sm:h-full"
-                />
-                <div className="flex flex-col p-6">
-                  <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate-500">
-                    {courseMeta(featured) || 'Course'}
-                  </p>
-                  <h3 className="mt-1.5 text-lg font-semibold leading-snug group-hover:text-brand-700">{featured.title}</h3>
-                  <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-                    <Avatar name={featured.teacher.name} size="sm" />
-                    {featured.teacher.name}
-                  </div>
-                  <p className="mt-3 text-sm text-slate-500">
-                    {featured.unitCount} unit{featured.unitCount === 1 ? '' : 's'} · {featured.lessonCount} lesson
-                    {featured.lessonCount === 1 ? '' : 's'}
-                  </p>
-                  <span className={buttonClass('primary', 'md', 'mt-6 w-fit')}>
-                    <PlayCircle className="h-4 w-4" aria-hidden />
-                    {featured.viewer.firstLessonId ? 'Resume course' : 'Open course'}
-                  </span>
-                </div>
+    <div className="grid grid-cols-1 items-start gap-8 2xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+      {/* Main column */}
+      <div className="min-w-0 space-y-8">
+        <HeroBanner
+          eyebrow={new Date().toLocaleDateString('en-LK', { weekday: 'long', month: 'long', day: 'numeric' })}
+          title={
+            <>
+              Hello {firstName}! <span aria-hidden>👋</span>
+            </>
+          }
+          subtitle="It’s good to see you again. Pick up where you left off, or find something new to learn."
+          actions={
+            <>
+              {featured && (
+                <Link href={learnHref(featured)} className={heroButton.primary}>
+                  <PlayCircle className="h-4 w-4" aria-hidden />
+                  Continue learning
+                </Link>
+              )}
+              <Link href="/student/courses" className={featured ? heroButton.secondary : heroButton.primary}>
+                <Compass className="h-4 w-4" aria-hidden />
+                Explore courses
               </Link>
-            ) : (
-              <EmptyState
-                icon={BookOpen}
-                title="Start your first course"
-                description="Browse the catalogue, watch free preview lessons, and enroll when you’re ready."
-                action={
-                  <Link href="/student/courses" className={buttonClass('primary')}>
-                    Browse courses
-                  </Link>
-                }
-              />
+            </>
+          }
+        />
+
+        <Alert>{error}</Alert>
+
+        {/* My courses table */}
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">My courses</h2>
+              <p className="mt-0.5 text-sm text-slate-500">Courses you have full access to.</p>
+            </div>
+            {courses && courses.length > 0 && (
+              <Link href="/student/my-courses" className={buttonClass('ghost', 'sm')}>
+                View all
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
             )}
-          </section>
-
-          {/* Enrolled courses */}
-          {courses && courses.length > 1 && (
-            <section>
-              <SectionHeader
-                title="Your courses"
-                description={`${courses.length} courses with full access`}
-                actions={
-                  <Link
-                    href="/student/my-courses"
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
-                  >
-                    View all <ArrowRight className="h-4 w-4" aria-hidden />
-                  </Link>
-                }
-              />
-              <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-                {courses.slice(1, 6).map((c) => (
-                  <li key={c.id}>
-                    <Link href={learnHref(c)} className="group flex items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50/70 sm:px-5">
-                      <CourseCover
-                        id={c.id}
-                        title={c.title}
-                        subject={c.subject}
-                        grade={c.grade}
-                        size="sm"
-                        className="h-12 w-16 shrink-0 rounded-lg"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold group-hover:text-brand-700">{c.title}</p>
-                        <p className="truncate text-xs text-slate-500">
-                          {c.teacher.name} · {c.lessonCount} lessons
-                        </p>
-                      </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          </div>
+          {!courses && !error && (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-16 rounded-xl" />
+              ))}
+            </div>
           )}
-        </div>
-
-        {/* Side column: payment activity */}
-        <aside className="min-w-0 space-y-8">
-          <section>
-            <SectionHeader
-              title="Payment activity"
-              actions={
-                <Link href="/student/payments" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
-                  View all
+          {courses?.length === 0 && (
+            <EmptyState
+              icon={BookOpen}
+              title="No courses yet"
+              description="Find a class, watch the free preview, and enroll when you’re ready."
+              action={
+                <Link href="/student/courses" className={buttonClass('primary')}>
+                  Explore courses
                 </Link>
               }
+              className="border-0 bg-slate-50"
             />
-            <div className="rounded-2xl border border-slate-200 bg-white shadow-card">
-              {!payments ? (
-                <div className="space-y-3 p-5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-4 w-1/2" />
-                </div>
-              ) : payments.length === 0 ? (
-                <div className="flex items-center gap-3 p-5 text-sm text-slate-500">
-                  <Receipt className="h-5 w-5 text-slate-400" aria-hidden />
-                  No payments yet.
-                </div>
-              ) : (
-                <ul className="divide-y divide-slate-200/70">
-                  {payments.slice(0, 4).map((p) => (
-                    <li key={p.id} className="px-5 py-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="min-w-0 truncate text-sm font-medium text-slate-900">{p.course.title}</p>
-                        <PaymentStatusBadge status={p.status} />
-                      </div>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {formatLkr(p.slipAmountCents ?? p.amountCents)} · {formatDate(p.createdAt)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-
-          <section className="rounded-2xl bg-slate-100 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <CreditCard className="h-4 w-4 text-brand-600" aria-hidden />
-              Paying by bank slip
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Upload a clear photo of your slip from the course page. You get access as soon as an admin checks it.
-            </p>
-          </section>
-        </aside>
+          )}
+          {courses && courses.length > 0 && (
+            <CourseTable courses={courses.slice(0, 6)} hrefFor={learnHref} actionFor={() => 'Watch'} />
+          )}
+        </section>
       </div>
 
-      <section className="mt-12">
-        <SectionHeader title="Account & security" description="Your profile and the devices you’re signed in on." />
-        <AccountPanel />
-      </section>
-    </>
+      {/* Side column */}
+      <aside className="space-y-8">
+        <section>
+          <h2 className="mb-4 text-xl font-bold tracking-tight">Statistics</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <StatCard label="Enrolled courses" value={courses ? courses.length : '–'} icon={BookOpen} tone="brand" />
+            <StatCard label="Lessons unlocked" value={courses ? lessons : '–'} icon={PlayCircle} tone="amber" />
+            <StatCard label="Saved courses" value={saved.ids.length} icon={Heart} tone="green" />
+            <StatCard label="Payments in review" value={payments ? inReview : '–'} icon={Clock} tone="slate" />
+          </div>
+        </section>
+
+        <MonthCalendar />
+
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">Payment activity</h2>
+            <Link href="/student/payments" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+              View all
+            </Link>
+          </div>
+          {!payments && <Skeleton className="h-24 rounded-xl" />}
+          {payments?.length === 0 && (
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+              <Receipt className="h-4 w-4 shrink-0" aria-hidden />
+              No payments yet.
+            </div>
+          )}
+          {payments && payments.length > 0 && (
+            <ul className="divide-y divide-slate-200/70">
+              {payments.slice(0, 4).map((p) => (
+                <li key={p.id} className="flex items-start justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-900">{p.course.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {formatLkr(p.slipAmountCents ?? p.amountCents)} · {formatDate(p.createdAt)}
+                    </p>
+                  </div>
+                  <PaymentStatusBadge status={p.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </aside>
+    </div>
   );
 }

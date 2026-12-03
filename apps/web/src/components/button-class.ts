@@ -16,7 +16,7 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
     size === 'sm' && 'h-8 px-3 text-xs',
     size === 'md' && 'h-10 px-4 text-sm',
     size === 'lg' && 'h-11 px-5 text-sm',
-    variant === 'primary' && 'bg-brand-600 text-white shadow-xs hover:bg-brand-700 active:bg-brand-800',
+    variant === 'primary' && 'bg-brand-gradient text-white shadow-glow hover:brightness-110 active:brightness-95 transition',
     variant === 'secondary' &&
       'border border-slate-200 bg-white text-slate-900 shadow-xs hover:border-slate-300 hover:bg-slate-50',
     variant === 'subtle' && 'bg-slate-100 text-slate-900 hover:bg-slate-150',

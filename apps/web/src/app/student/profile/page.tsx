@@ -1,3 +1,7 @@
+'use client';
+
+import { ProfilePage } from '@/features/extras/pages';
+
 export default function Page() {
-  return <h1 className="text-2xl font-semibold">Profile</h1>;
+  return <ProfilePage />;
 }

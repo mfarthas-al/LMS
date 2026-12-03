@@ -12,6 +12,7 @@ import {
   Lock,
   PlayCircle,
   ShieldCheck,
+  Star,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -128,7 +129,7 @@ export default function Page() {
         </div>
       </section>
 
-      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Modules */}
         <section className="min-w-0">
           <div className="mb-4 flex items-end justify-between gap-3">
@@ -192,6 +193,34 @@ export default function Page() {
               </li>
             ))}
           </ol>
+
+          {/* Ratings & reviews (stored once the reviews API exists) */}
+          <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+              <div className="text-center sm:w-40 sm:border-r sm:border-slate-200/70 sm:pr-6">
+                <p className="text-4xl font-bold tracking-tight text-slate-300">–</p>
+                <div className="mt-1 flex justify-center gap-0.5" aria-hidden>
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <Star key={i} className="h-4 w-4 text-slate-200" />
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">No ratings yet</p>
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-semibold">Ratings &amp; reviews</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {enrolled
+                    ? 'Reviews from students will appear here. You’ll be able to rate this course soon.'
+                    : 'Reviews from enrolled students will appear here.'}
+                </p>
+                {enrolled && (
+                  <Button variant="secondary" size="sm" icon={Star} className="mt-4" disabled>
+                    Write a review · coming soon
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Enrolment card */}
