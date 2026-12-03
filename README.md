@@ -25,7 +25,7 @@ docs/         Architecture, security, deployment, decision records
 
 ## Getting started (local)
 
-Requirements: Node 20, Docker Desktop, pnpm (`corepack enable`).
+Requirements: Node 22.13+ (LTS; see `.nvmrc`), Docker Desktop, pnpm (`corepack enable`).
 
 ```bash
 corepack enable

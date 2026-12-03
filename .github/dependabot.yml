@@ -26,6 +26,10 @@ updates:
       - dependency-name: 'react-native'
       - dependency-name: 'react-native-*'
       - dependency-name: '@react-native/*'
+      # argon2 0.45.2's Windows prebuild segfaults on the first hash (Node 22), crashing sign-in on
+      # Windows dev machines; CI on Linux doesn't catch it. Allow later releases once they're fixed.
+      - dependency-name: 'argon2'
+        versions: ['0.45.2']
     groups:
       nestjs:
         patterns: ['@nestjs/*']
