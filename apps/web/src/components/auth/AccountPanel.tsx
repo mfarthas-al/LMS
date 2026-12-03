@@ -13,13 +13,14 @@ import { apiErrors } from '@/lib/forms';
 function describeDevice(s: SessionInfo) {
   if (s.deviceName) return s.deviceName;
   const ua = s.userAgent ?? '';
+  if (/okhttp/i.test(ua)) return 'LMS app (Android)'; // the mobile app's HTTP client
   const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
   return os ? `${browser} on ${os}` : browser;
 }
 
 function isMobile(s: SessionInfo) {
-  return /Android|iPhone|iPad|Mobile/.test(s.userAgent ?? '') || /android|phone/i.test(s.deviceName ?? '');
+  return /Android|iPhone|iPad|Mobile|okhttp/i.test(s.userAgent ?? '') || /android|phone/i.test(s.deviceName ?? '');
 }
 
 /** Profile summary + signed-in devices, with sign-out per device. */

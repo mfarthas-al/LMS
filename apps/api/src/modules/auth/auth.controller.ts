@@ -73,7 +73,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
-    const { user, tokens } = await this.auth.register(body, clientMeta(req));
+    const { user, tokens } = await this.auth.register(body, clientMeta(req, body.deviceName));
     return this.respond(req, res, user, tokens);
   }
 

@@ -51,8 +51,8 @@ What is enforced (`apps/api/src/modules/video-access`, `apps/web/src/components/
 - The YouTube ID never appears in page HTML, URLs or the course outline API. It is released only by
   `POST /learn/lessons/:id/playback` after an access check: published course **and** (active enrollment
   **or** free-preview lesson). The course's teacher and admins can always preview.
-- **One playing device per student.** Each play holds a Redis slot kept alive by 30 s heartbeats. Starting on
-  another device is refused unless the student chooses "Play here instead", which stops the first device.
+- **One playing device per student.** Each play holds a Redis slot kept alive by 5 s heartbeats (freed after 20 s without one). Starting on
+  another device is refused unless the student chooses "Play here instead", which stops the first device within about 5 seconds.
   (Separately, students can be signed in on at most `MAX_ACTIVE_DEVICES_PER_STUDENT` devices.)
 - **Locked-down player:** YouTube controls off; the iframe has `pointer-events: none` and `tabindex=-1`, so its
   title, logo, "Watch on YouTube", share and suggested-video links can't be clicked. Our own controls drive it

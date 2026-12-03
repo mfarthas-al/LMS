@@ -7,9 +7,13 @@ import { PrismaService } from '../../database/prisma.service';
 import { REDIS } from '../../database/redis.module';
 import { AuditService } from '../audit/audit.service';
 
-/** Clients ping this often; a grant with no ping for PLAYBACK_TTL is dropped. */
-const HEARTBEAT_SECONDS = 30;
-const PLAYBACK_TTL = 75;
+/**
+ * Clients ping this often; a grant with no ping for PLAYBACK_TTL is dropped. Short, so that
+ * "Play here instead" stops the other device within a few seconds, and a closed or offline
+ * device frees its slot quickly.
+ */
+const HEARTBEAT_SECONDS = 5;
+const PLAYBACK_TTL = 20;
 
 interface ActivePlayback {
   playbackId: string;

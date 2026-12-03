@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
   playbackReportSchema,
@@ -44,6 +44,9 @@ export class VideoAccessController {
     return this.video.start(actor, id, body.takeOver, req.ip);
   }
 
+  // Every 5 s per watching student: exempt from the per-IP limit, or a school sharing one IP would
+  // hit it. Still requires a signed-in user and only touches that user's own playback slot.
+  @SkipThrottle()
   @Post('playback/:playbackId/heartbeat')
   @HttpCode(HttpStatus.NO_CONTENT)
   heartbeat(@CurrentUser() actor: RequestUser, @Param('playbackId') playbackId: string) {

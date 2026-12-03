@@ -17,6 +17,8 @@ export const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   role: z.enum(SELF_REGISTER_ROLES).default('STUDENT'),
+  /** Optional label shown in "Signed-in devices", e.g. "Pixel 7" (sent by the mobile app). */
+  deviceName: z.string().trim().max(100).optional(),
 });
 
 export const loginSchema = z.object({

@@ -71,7 +71,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (input: Omit<LoginInput, 'deviceName'>) => finish(await authApi.login({ ...input, deviceName })),
     [finish],
   );
-  const signUp = useCallback(async (input: RegisterInput) => finish(await authApi.register(input)), [finish]);
+  const signUp = useCallback(
+    async (input: RegisterInput) => finish(await authApi.register({ ...input, deviceName })),
+    [finish],
+  );
 
   const signOut = useCallback(async () => {
     const refreshToken = await getRefreshToken();
