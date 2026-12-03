@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Lesson player</title>
+    <!--
+      First-party host page for the mobile app's lesson player (react-native-youtube-iframe with
+      baseUrlOverride). YouTube only plays embeds from real web pages that send a referrer, so the app
+      loads this page from our own website instead of the library's default page on github.io.
+      It speaks the library's message protocol: settings arrive as ?data=<url-encoded JSON>, events go
+      back through window.ReactNativeWebView.postMessage, and the app drives `player` via injected JS.
+      The player fills the whole page so the app can crop YouTube's title bar and logo strip out of view.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      #player {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body oncontextmenu="return false">
+    <div id="player"></div>
+    <script>
+      (function () {
+        function send(eventType, data) {
+          if (window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: eventType, data: data }));
+          }
+        }
+
+        // Settings from the app. Only known fields are used; the video ID must look like a YouTube ID.
+        var params = {};
+        try {
+          var raw = new URLSearchParams(window.location.search).get('data');
+          params = raw ? JSON.parse(decodeURI(raw)) : {};
+        } catch (e) {
+          params = {};
+        }
+        var videoId = typeof params.videoId_s === 'string' && /^[A-Za-z0-9_-]{11}$/.test(params.videoId_s) ? params.videoId_s : '';
+        if (!videoId) {
+          send('playerError', 2); // "invalid parameter"
+          return;
+        }
+        var num = function (v, d) {
+          return typeof v === 'number' && isFinite(v) ? v : d;
+        };
+
+        var tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+
+        // Global on purpose: the app injects calls such as `player.seekTo(...)`.
+        window.player = null;
+        window.onYouTubeIframeAPIReady = function () {
+          window.player = new YT.Player('player', {
+            width: '100%',
+            height: '100%',
+            videoId: videoId,
+            playerVars: {
+              playsinline: 1,
+              controls: num(params.controls_s, 0),
+              rel: num(params.rel_s, 0),
+              fs: num(params.preventFullScreen_s, 0),
+              iv_load_policy: num(params.iv_load_policy, 3),
+              modestbranding: num(params.modestbranding_s, 1),
+              cc_load_policy: num(params.showClosedCaptions_s, 0),
+              disablekb: 1,
+              origin: window.location.origin,
+            },
+            events: {
+              onReady: function () {
+                send('playerReady');
+              },
+              onStateChange: function (e) {
+                send('playerStateChange', e.data);
+              },
+              onError: function (e) {
+                send('playerError', e.data);
+              },
+              onPlaybackQualityChange: function (e) {
+                send('playerQualityChange', e.data);
+              },
+              onPlaybackRateChange: function (e) {
+                send('playbackRateChange', e.data);
+              },
+            },
+          });
+        };
+
+        // Play / pause / mute requests posted by the app (Android WebView may deliver them on document).
+        function onAppMessage(event) {
+          var p = window.player;
+          if (!p) return;
+          try {
+            var msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+            if (msg.eventName === 'playVideo') p.playVideo();
+            else if (msg.eventName === 'pauseVideo') p.pauseVideo();
+            else if (msg.eventName === 'muteVideo') p.mute();
+            else if (msg.eventName === 'unMuteVideo') p.unMute();
+          } catch (e) {
+            /* ignore messages that aren't ours */
+          }
+        }
+        window.addEventListener('message', onAppMessage);
+        document.addEventListener('message', onAppMessage);
+      })();
+    </script>
+  </body>
+</html>
