@@ -2,7 +2,8 @@
 
 import type { CatalogCourse, Paginated } from '@lms/shared';
 import { Search, SearchX, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { Alert, CardGridSkeleton, EmptyState, PageHeader, Pagination } from '@/components/ui';
 import { CatalogCard } from '@/features/courses/components/CatalogCard';
 import { enrollApi } from '@/lib/api';
@@ -11,7 +12,18 @@ import { apiErrors } from '@/lib/forms';
 const PAGE_SIZE = 12;
 
 export default function Page() {
-  const [search, setSearch] = useState('');
+  return (
+    <Suspense>
+      <Browse />
+    </Suspense>
+  );
+}
+
+function Browse() {
+  const urlQuery = useSearchParams().get('q') ?? '';
+  const [search, setSearch] = useState(urlQuery);
+  // The top-bar search navigates here with ?q=.
+  useEffect(() => setSearch(urlQuery), [urlQuery]);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paginated<CatalogCourse> | null>(null);

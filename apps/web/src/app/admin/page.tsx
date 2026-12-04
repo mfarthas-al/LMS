@@ -15,9 +15,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AccountPanel } from '@/components/auth/AccountPanel';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Avatar, buttonClass, EmptyState, PageHeader, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { Alert, Avatar, buttonClass, EmptyState, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
 import { formatDate } from '@/features/payments/components/shared';
 import { authApi, coursesApi, enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -68,10 +68,16 @@ export default function Page() {
 
   return (
     <>
-      <PageHeader
+      <HeroBanner
+        className="mb-8"
         eyebrow={new Date().toLocaleDateString('en-LK', { weekday: 'long', day: 'numeric', month: 'long' })}
-        title={`Welcome back${firstName ? `, ${firstName}` : ''}`}
-        description="Here’s what needs your attention across the platform."
+        title={<>Hello {firstName}! <span aria-hidden>👋</span></>}
+        subtitle="Here’s what needs your attention across the platform."
+        actions={
+          <Link href="/admin/payments" className={heroButton.primary}>
+            Review payments
+          </Link>
+        }
       />
 
       <Alert>{error}</Alert>
@@ -102,7 +108,7 @@ export default function Page() {
         )}
       </div>
 
-      <div className="mt-10 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-10 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Review queue */}
         <section className="min-w-0">
           <SectionHeader
@@ -173,10 +179,6 @@ export default function Page() {
         </aside>
       </div>
 
-      <section className="mt-12">
-        <SectionHeader title="Account & security" description="Your profile and the devices you’re signed in on." />
-        <AccountPanel />
-      </section>
     </>
   );
 }

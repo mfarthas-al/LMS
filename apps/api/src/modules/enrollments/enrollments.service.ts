@@ -16,6 +16,7 @@ const activeEnrollment = () => ({ OR: [{ expiresAt: null }, { expiresAt: { gt: n
 
 const listInclude = {
   teacher: { select: { id: true, name: true } },
+  _count: { select: { enrollments: { where: activeEnrollment() } } },
   units: {
     orderBy: { position: 'asc' },
     select: {
@@ -198,6 +199,7 @@ function toCatalog(c: CourseRow, viewer: ViewerCourseState): CatalogCourse {
     teacher: c.teacher,
     unitCount: c.units.length,
     lessonCount: c.units.reduce((n, u) => n + u.lessons.length, 0),
+    enrolledCount: c._count.enrollments,
     viewer,
   };
 }

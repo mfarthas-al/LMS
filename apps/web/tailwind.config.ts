@@ -47,21 +47,37 @@ export default {
       borderRadius: {
         // Moderate corners: premium without looking bubbly.
         lg: '0.5rem',
-        xl: '0.75rem',
-        '2xl': '0.875rem',
+        xl: '0.875rem',
+        '2xl': '1.125rem',
+        '3xl': '1.5rem',
+      },
+      backgroundImage: {
+        // Signature gradient: light sky blue → royal blue → deep blue (hero banners, active nav, primary CTAs).
+        hero: 'linear-gradient(120deg, #2D9CEB 0%, #2378E6 40%, #1D4ED8 72%, #1E3A8A 100%)',
+        'brand-gradient': 'linear-gradient(135deg, #3B8FF0 0%, #1D4ED8 100%)',
+        // Soft tinted tiles for statistics.
+        'tile-blue': 'linear-gradient(160deg, #EEF5FF 0%, #E1ECFD 100%)',
+        'tile-amber': 'linear-gradient(160deg, #FFF7EC 0%, #FDEBD3 100%)',
+        'tile-green': 'linear-gradient(160deg, #ECFBF4 0%, #D8F3E6 100%)',
+        'tile-rose': 'linear-gradient(160deg, #FFF1F1 0%, #FDE0E0 100%)',
       },
       boxShadow: {
         xs: '0 1px 2px 0 rgb(23 32 51 / 0.04)',
         card: '0 1px 2px 0 rgb(23 32 51 / 0.04), 0 1px 3px 0 rgb(23 32 51 / 0.03)',
         raised: '0 4px 16px -4px rgb(23 32 51 / 0.08), 0 2px 4px -2px rgb(23 32 51 / 0.04)',
         overlay: '0 16px 48px -12px rgb(23 32 51 / 0.18)',
+        glow: '0 8px 20px -6px rgb(29 78 216 / 0.45)',
       },
       keyframes: {
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
         'slide-in-left': { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(0)' } },
         shimmer: { '100%': { transform: 'translateX(100%)' } },
+        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
+        'pop-in': { from: { opacity: '0', transform: 'translateY(-4px) scale(0.98)' }, to: { opacity: '1', transform: 'none' } },
       },
       animation: {
+        float: 'float 5s ease-in-out infinite',
+        'pop-in': 'pop-in 140ms ease-out',
         'fade-in': 'fade-in 150ms ease-out',
         'slide-in-left': 'slide-in-left 200ms ease-out',
       },

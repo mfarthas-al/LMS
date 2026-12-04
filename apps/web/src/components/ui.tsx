@@ -160,6 +160,14 @@ export function SectionHeader({
 }
 
 /** Key number with a small accent icon. Neutral surface; colour is reserved for the icon. */
+const STAT_TONES = {
+  brand: { tile: 'bg-tile-blue', bar: 'bg-brand-500', value: 'text-brand-600', icon: 'bg-white/70 text-brand-600' },
+  amber: { tile: 'bg-tile-amber', bar: 'bg-amber-500', value: 'text-amber-600', icon: 'bg-white/70 text-amber-600' },
+  green: { tile: 'bg-tile-green', bar: 'bg-emerald-500', value: 'text-emerald-600', icon: 'bg-white/70 text-emerald-600' },
+  slate: { tile: 'bg-tile-rose', bar: 'bg-rose-500', value: 'text-rose-600', icon: 'bg-white/70 text-rose-600' },
+} as const;
+
+/** Tinted statistic tile: label top-left, coloured accent bar and large value at the bottom. */
 export function StatCard({
   label,
   value,
@@ -171,26 +179,22 @@ export function StatCard({
   value: ReactNode;
   icon: LucideIcon;
   hint?: ReactNode;
-  tone?: 'brand' | 'green' | 'amber' | 'slate';
+  tone?: keyof typeof STAT_TONES;
 }) {
+  const t = STAT_TONES[tone];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
-        <span
-          className={cn(
-            'flex h-8 w-8 items-center justify-center rounded-lg',
-            tone === 'brand' && 'bg-brand-50 text-brand-600',
-            tone === 'green' && 'bg-emerald-50 text-emerald-600',
-            tone === 'amber' && 'bg-amber-50 text-amber-600',
-            tone === 'slate' && 'bg-slate-100 text-slate-600',
-          )}
-        >
+    <div className={cn('flex min-h-[8.5rem] flex-col rounded-2xl p-5 ring-1 ring-inset ring-black/[0.03]', t.tile)}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="max-w-[9rem] text-sm font-medium leading-snug text-slate-600">{label}</p>
+        <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', t.icon)}>
           <Icon className="h-4 w-4" aria-hidden />
         </span>
       </div>
-      <p className="mt-3 text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
-      {hint && <p className="mt-2 text-xs text-slate-500">{hint}</p>}
+      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+        <span className={cn('h-6 w-1 rounded-full', t.bar)} aria-hidden />
+        <p className={cn('text-[2rem] font-bold leading-none tracking-tight tabular-nums', t.value)}>{value}</p>
+      </div>
+      {hint && <p className="mt-2 text-right text-xs text-slate-500">{hint}</p>}
     </div>
   );
 }

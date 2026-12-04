@@ -4,9 +4,9 @@ import { formatLkr, type CourseSummary } from '@lms/shared';
 import { ArrowRight, BookOpen, CheckCircle2, Circle, FilePen, FolderPlus, Layers, PlayCircle, Plus, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AccountPanel } from '@/components/auth/AccountPanel';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Badge, buttonClass, EmptyState, PageHeader, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { Alert, Badge, buttonClass, EmptyState, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
 import { CourseCover } from '@/features/courses/components/CourseCover';
 import { coursesApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -45,12 +45,13 @@ export default function Page() {
 
   return (
     <>
-      <PageHeader
+      <HeroBanner
+        className="mb-8"
         eyebrow="Teacher"
-        title={`Welcome back${firstName ? `, ${firstName}` : ''}`}
-        description="Build your courses and publish them for students."
+        title={<>Hello {firstName}! <span aria-hidden>👋</span></>}
+        subtitle="Build your courses, add lessons and publish them for your students."
         actions={
-          <Link href="/teacher/courses/new" className={buttonClass('primary')}>
+          <Link href="/teacher/courses/new" className={heroButton.primary}>
             <Plus className="h-4 w-4" aria-hidden />
             New course
           </Link>
@@ -73,7 +74,7 @@ export default function Page() {
         )}
       </div>
 
-      <div className="mt-10 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-10 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Recent courses */}
         <section className="min-w-0">
           <SectionHeader
@@ -187,10 +188,6 @@ export default function Page() {
         </aside>
       </div>
 
-      <section className="mt-12">
-        <SectionHeader title="Account & security" description="Your profile and the devices you’re signed in on." />
-        <AccountPanel />
-      </section>
     </>
   );
 }

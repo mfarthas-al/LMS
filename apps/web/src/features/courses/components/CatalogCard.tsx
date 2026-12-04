@@ -1,7 +1,12 @@
+'use client';
+
 import { formatLkr, MEDIUM_LABEL, type CatalogCourse } from '@lms/shared';
-import { ArrowRight, Layers, PlayCircle } from 'lucide-react';
+import { ArrowRight, Clock, Layers, PlayCircle, Users } from 'lucide-react';
 import Link from 'next/link';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { Avatar, Badge } from '@/components/ui';
+import { useSaved } from '@/features/extras/saved';
+import { formatDuration, Rating, SaveButton } from '@/features/extras/widgets';
 import { CourseCover } from './CourseCover';
 
 export function ViewerBadge({ course }: { course: CatalogCourse }) {
@@ -50,6 +55,9 @@ function actionLabel(course: CatalogCourse) {
 /** Course card for the student catalogue and "My courses". */
 export function CatalogCard({ course, href }: { course: CatalogCourse; href: string }) {
   const enrolled = course.viewer.status === 'enrolled';
+  const { user } = useAuth();
+  const saved = useSaved(user?.id);
+  const duration = formatDuration(course.durationSeconds);
   return (
     <Link
       href={href}
@@ -63,9 +71,10 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
           grade={course.grade}
           className="aspect-[16/9] w-full"
         />
-        <div className="absolute right-3 top-3">
+        <div className="absolute left-3 top-3">
           <ViewerBadge course={course} />
         </div>
+        <SaveButton saved={saved.isSaved(course.id)} onToggle={() => saved.toggle(course.id)} className="absolute right-3 top-3" />
       </div>
 
       <div className="flex flex-1 flex-col p-5">
@@ -75,12 +84,15 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
         <h3 className="mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-brand-700">
           {course.title}
         </h3>
-        <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-          <Avatar name={course.teacher.name} size="sm" />
-          <span className="truncate">{course.teacher.name}</span>
+        <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate-600">
+          <span className="flex min-w-0 items-center gap-2">
+            <Avatar name={course.teacher.name} size="sm" />
+            <span className="truncate">{course.teacher.name}</span>
+          </span>
+          <Rating />
         </div>
 
-        <div className="mb-5 mt-4 flex items-center gap-4 text-xs text-slate-500">
+        <div className="mb-5 mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5" aria-hidden />
             {course.unitCount} unit{course.unitCount === 1 ? '' : 's'}
@@ -89,13 +101,23 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
             <PlayCircle className="h-3.5 w-3.5" aria-hidden />
             {course.lessonCount} lesson{course.lessonCount === 1 ? '' : 's'}
           </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5" aria-hidden />
+            {course.enrolledCount ?? 0} enrolled
+          </span>
+          {duration && (
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" aria-hidden />
+              {duration}
+            </span>
+          )}
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200/70 pt-4">
           {enrolled ? (
             <span className="text-sm font-medium text-emerald-700">Full access</span>
           ) : (
-            <span className="text-[15px] font-semibold text-slate-900">{formatLkr(course.priceCents)}</span>
+            <span className="text-[15px] font-bold text-slate-900">{course.priceCents === 0 ? 'Free' : formatLkr(course.priceCents)}</span>
           )}
           <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600">
             {actionLabel(course)}
