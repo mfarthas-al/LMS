@@ -27,8 +27,11 @@ const courseFields = {
     .max(MAX_PRICE_CENTS, 'Price is too high'),
 };
 
-export const courseCreateSchema = z.object(courseFields);
-export const courseUpdateSchema = z.object(courseFields).partial();
+/** Admins only: which teacher owns the course. Ignored for teachers (they always own what they create). */
+const teacherId = z.string().trim().min(1, 'Choose a teacher').max(64);
+
+export const courseCreateSchema = z.object({ ...courseFields, teacherId: teacherId.optional() });
+export const courseUpdateSchema = z.object({ ...courseFields, teacherId }).partial();
 export const coursePublishSchema = z.object({ isPublished: z.boolean() });
 
 export const courseListQuerySchema = z.object({

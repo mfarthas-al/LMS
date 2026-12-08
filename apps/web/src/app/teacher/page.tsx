@@ -1,14 +1,14 @@
 'use client';
 
-import { formatLkr, type CourseSummary } from '@lms/shared';
-import { ArrowRight, BookOpen, CheckCircle2, Circle, FilePen, FolderPlus, Layers, PlayCircle, Plus, Send } from 'lucide-react';
+import { formatLkr, type CourseSummary, type TeacherOverview } from '@lms/shared';
+import { ArrowRight, BookOpen, CheckCircle2, Circle, FolderPlus, GraduationCap, Layers, PlayCircle, Plus, Send, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Alert, Badge, buttonClass, EmptyState, SectionHeader, Skeleton, StatCard } from '@/components/ui';
 import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
 import { CourseCover } from '@/features/courses/components/CourseCover';
-import { coursesApi } from '@/lib/api';
+import { communityApi, coursesApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +17,12 @@ type Overview = { courses: CourseSummary[]; total: number; published: number; dr
 export default function Page() {
   const { user } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
+  const [students, setStudents] = useState<TeacherOverview | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    communityApi.teacherOverview().then(setStudents, () => setStudents({ students: 0, enrollments: 0 }));
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -51,10 +56,16 @@ export default function Page() {
         title={<>Hello {firstName}! <span aria-hidden>👋</span></>}
         subtitle="Build your courses, add lessons and publish them for your students."
         actions={
-          <Link href="/teacher/courses/new" className={heroButton.primary}>
-            <Plus className="h-4 w-4" aria-hidden />
-            New course
-          </Link>
+          <>
+            <Link href="/teacher/courses/new" className={heroButton.primary}>
+              <Plus className="h-4 w-4" aria-hidden />
+              New course
+            </Link>
+            <Link href="/teacher/students" className={heroButton.secondary}>
+              <GraduationCap className="h-4 w-4" aria-hidden />
+              My students
+            </Link>
+          </>
         }
       />
 
@@ -62,11 +73,16 @@ export default function Page() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {data ? (
+        {data && students ? (
           <>
-            <StatCard label="Courses" value={data.total} icon={BookOpen} />
+            <StatCard
+              label="Students"
+              value={students.students.toLocaleString()}
+              icon={GraduationCap}
+              hint={`${students.enrollments.toLocaleString()} course enrollment${students.enrollments === 1 ? '' : 's'}`}
+            />
+            <StatCard label="Courses" value={data.total} icon={BookOpen} tone="amber" hint={`${data.drafts} in draft`} />
             <StatCard label="Published" value={data.published} icon={Send} tone="green" hint="Visible to students" />
-            <StatCard label="Drafts" value={data.drafts} icon={FilePen} tone="amber" hint="Only you can see these" />
             <StatCard label="Lessons" value={lessons} icon={PlayCircle} tone="slate" hint={`Across ${units} unit${units === 1 ? '' : 's'}`} />
           </>
         ) : (
@@ -134,6 +150,10 @@ export default function Page() {
                         <span className="inline-flex items-center gap-1">
                           <PlayCircle className="h-3.5 w-3.5" aria-hidden />
                           {c.lessonCount} lesson{c.lessonCount === 1 ? '' : 's'}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="h-3.5 w-3.5" aria-hidden />
+                          {c.enrolledCount} student{c.enrolledCount === 1 ? '' : 's'}
                         </span>
                         <span>{c.priceCents === 0 ? 'Free' : formatLkr(c.priceCents)}</span>
                       </p>

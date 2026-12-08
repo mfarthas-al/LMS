@@ -146,7 +146,7 @@ export class ManualPaymentService {
     res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    return new StreamableFile(this.storage.read(p.slipStorageKey), {
+    return new StreamableFile(await this.storage.read(p.slipStorageKey), {
       type: p.slipMimeType,
       disposition: `inline; filename="slip-${p.id}.${p.slipMimeType === 'application/pdf' ? 'pdf' : p.slipMimeType.split('/')[1]}"`,
     });

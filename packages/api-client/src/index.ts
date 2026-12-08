@@ -1,4 +1,12 @@
 import type {
+  ActivityEntry,
+  ActivityQuery,
+  Announcement,
+  AnnouncementInput,
+  AnnouncementListQuery,
+  TeacherOverview,
+  TeacherStudent,
+  TeacherStudentsQuery,
   AdminCreateUserInput,
   AdminPaymentListQuery,
   AdminPaymentRow,
@@ -181,6 +189,7 @@ export function createCoursesApi(api: ApiClient) {
     list: (query: Partial<CourseListQuery> = {}) =>
       api.get<Paginated<CourseSummary>>(`/courses/manage${queryString(query)}`),
     get: (courseId: string) => api.get<ManagedCourse>(`/courses/manage/${id(courseId)}`),
+    activity: (courseId: string) => api.get<ActivityEntry[]>(`/courses/manage/${id(courseId)}/activity`),
     create: (input: CourseCreateInput) => api.post<ManagedCourse>('/courses', input),
     update: (courseId: string, input: CourseUpdateInput) =>
       api.patch<ManagedCourse>(`/courses/${id(courseId)}`, input),
@@ -251,3 +260,26 @@ export function createEnrollApi(api: ApiClient) {
 }
 
 export type EnrollApi = ReturnType<typeof createEnrollApi>;
+
+/** Announcements (everyone reads; teachers and admins post) and the admin activity trail. */
+export function createCommunityApi(api: ApiClient) {
+  return {
+    announcements: (query: Partial<AnnouncementListQuery> = {}) =>
+      api.get<Paginated<Announcement>>(`/announcements${queryString(query)}`),
+    postAnnouncement: (input: AnnouncementInput) => api.post<Announcement>('/announcements', input),
+    updateAnnouncement: (announcementId: string, input: AnnouncementInput) =>
+      api.patch<Announcement>(`/announcements/${id(announcementId)}`, input),
+    removeAnnouncement: (announcementId: string) => api.delete<void>(`/announcements/${id(announcementId)}`),
+
+    /** Admins only. */
+    activity: (query: Partial<ActivityQuery> = {}) =>
+      api.get<Paginated<ActivityEntry>>(`/admin/activity${queryString(query)}`),
+
+    /** Teachers: students enrolled in their courses (no payment details). */
+    teacherStudents: (query: Partial<TeacherStudentsQuery> = {}) =>
+      api.get<Paginated<TeacherStudent>>(`/teacher/students${queryString(query)}`),
+    teacherOverview: () => api.get<TeacherOverview>('/teacher/overview'),
+  };
+}
+
+export type CommunityApi = ReturnType<typeof createCommunityApi>;

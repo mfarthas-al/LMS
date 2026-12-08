@@ -1,7 +1,7 @@
 'use client';
 
 import { formatLkr, MEDIUM_LABEL, type CourseSummary, type Paginated } from '@lms/shared';
-import { FolderPlus, Layers, PlayCircle, SearchX } from 'lucide-react';
+import { FolderPlus, Layers, PlayCircle, SearchX, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -152,7 +152,7 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
                         <span className="truncate text-sm text-slate-600">{c.teacher.name}</span>
                       </div>
                     )}
-                    <div className="mt-4 flex items-center gap-4 text-sm text-slate-500">
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
                       <span className="inline-flex items-center gap-1.5">
                         <Layers className="h-4 w-4 text-slate-400" aria-hidden />
                         {c.unitCount} unit{c.unitCount === 1 ? '' : 's'}
@@ -160,6 +160,10 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
                       <span className="inline-flex items-center gap-1.5">
                         <PlayCircle className="h-4 w-4 text-slate-400" aria-hidden />
                         {c.lessonCount} lesson{c.lessonCount === 1 ? '' : 's'}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-4 w-4 text-sky-500" aria-hidden />
+                        {c.enrolledCount} student{c.enrolledCount === 1 ? '' : 's'}
                       </span>
                     </div>
                     <div className="mt-auto pt-5">

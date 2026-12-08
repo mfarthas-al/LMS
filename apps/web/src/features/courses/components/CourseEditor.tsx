@@ -1,12 +1,22 @@
 'use client';
 
-import { formatLkr, MEDIUM_LABEL, unitSchema, type ManagedCourse, type ManagedLesson, type ManagedUnit } from '@lms/shared';
+import {
+  formatLkr,
+  MEDIUM_LABEL,
+  unitSchema,
+  type ActivityEntry,
+  type ManagedCourse,
+  type ManagedLesson,
+  type ManagedUnit,
+} from '@lms/shared';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   EyeOff,
+  History,
   Layers,
+  ShieldCheck,
   Pencil,
   PlayCircle,
   Plus,
@@ -20,11 +30,14 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { Alert, Avatar, Badge, Button, EmptyState, Field, Skeleton } from '@/components/ui';
+import { ActivityFeed } from '@/features/admin/components/ActivityFeed';
 import { coursesApi } from '@/lib/api';
 import { apiErrors, validate } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { CourseCover } from './CourseCover';
+import { useTeacherOptions } from '../hooks/useTeacherOptions';
 import { CourseDetailsForm } from './CourseDetailsForm';
 import { LessonForm } from './LessonForm';
 import { PlayableThumbnail, VideoEmbed } from './VideoPreview';
@@ -51,12 +64,16 @@ function BackLink({ href }: { href: string }) {
 }
 
 /**
- * Course page for its teacher (full editing) and for admins (read-only, can unpublish).
+ * Course page for its teacher and for admins: both can edit everything; admins can also change
+ * the course's teacher. Every change is recorded and shown in the History panel.
  * Every API mutation returns the whole updated course, which replaces local state.
  */
 export function CourseEditor({ courseId, backHref }: { courseId: string; backHref: string }) {
   const router = useRouter();
+  const { user } = useAuth();
   const [course, setCourse] = useState<ManagedCourse | null>(null);
+  const [history, setHistory] = useState<ActivityEntry[] | null>(null);
+  const teachers = useTeacherOptions(!!course?.canChangeTeacher);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<Editing>(null);
@@ -65,6 +82,13 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
   useEffect(() => {
     coursesApi.get(courseId).then(setCourse, (err) => setLoadError(apiErrors(err).message));
   }, [courseId]);
+
+  // Refresh the history whenever the course changes (every edit bumps updatedAt).
+  const version = course ? `${course.updatedAt}|${course.isPublished}|${course.teacher.id}` : '';
+  useEffect(() => {
+    if (!version) return;
+    coursesApi.activity(courseId).then(setHistory, () => setHistory([]));
+  }, [courseId, version]);
 
   /** Runs a mutation that returns the updated course. */
   const run = useCallback(async (key: string, fn: () => Promise<ManagedCourse>) => {
@@ -102,6 +126,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
   const lessonCount = course.units.reduce((n, u) => n + u.lessons.length, 0);
   const videoCount = course.units.reduce((n, u) => n + u.lessons.filter((l) => l.youtubeVideoId).length, 0);
   const edit = course.canEdit;
+  const actingForTeacher = edit && !!user && course.teacher.id !== user.id;
   const meta = [course.grade, course.subject, course.medium && MEDIUM_LABEL[course.medium]].filter(Boolean).join(' · ');
 
   async function togglePublish() {
@@ -171,7 +196,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
               <Stat icon={Video} label={`${videoCount} with video`} />
               <span className="font-semibold text-slate-900">{course.priceCents === 0 ? 'Free' : formatLkr(course.priceCents)}</span>
             </dl>
-            {!edit && (
+            {(!edit || actingForTeacher) && (
               <div className="mt-4 flex items-center gap-2 text-sm text-slate-600">
                 <Avatar name={course.teacher.name} size="sm" />
                 Teacher: <span className="font-medium text-slate-900">{course.teacher.name}</span>
@@ -197,6 +222,18 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
           </div>
         </div>
 
+        {actingForTeacher && (
+          <div className="border-t border-slate-200/70 px-6 py-4 sm:px-7">
+            <div className="flex items-start gap-2.5 rounded-xl bg-brand-50/70 px-4 py-3 text-sm text-brand-800 ring-1 ring-inset ring-brand-100">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <p>
+                You’re managing <span className="font-semibold">{course.teacher.name}</span>’s course as an admin. Every change
+                you make is recorded under your name in the History below.
+              </p>
+            </div>
+          </div>
+        )}
+
         {edit && !course.isPublished && videoCount === 0 && (
           <div className="border-t border-slate-200/70 px-6 py-4 sm:px-7">
             <Alert kind="info">Add at least one lesson with a video, then publish so students can find this course.</Alert>
@@ -208,6 +245,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             <h2 className="mb-4 text-[15px] font-semibold">Course details</h2>
             <CourseDetailsForm
               initial={course}
+              teachers={course.canChangeTeacher ? teachers : undefined}
               submitLabel="Save details"
               onCancel={() => setEditing(null)}
               onSubmit={async (input) => {
@@ -296,6 +334,20 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             }}
           />
         ))}
+      </section>
+
+      {/* History: who created, edited and published this course */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+        <div className="mb-2 flex items-center gap-2">
+          <History className="h-4 w-4 text-slate-400" aria-hidden />
+          <h2 className="text-[15px] font-semibold">History</h2>
+        </div>
+        <p className="mb-3 text-sm text-slate-500">Who created, edited and published this course, newest first.</p>
+        {history ? (
+          <ActivityFeed entries={history} showCourse={false} compact empty="No changes recorded yet." />
+        ) : (
+          <Skeleton className="h-24 rounded-xl" />
+        )}
       </section>
 
       {edit && (

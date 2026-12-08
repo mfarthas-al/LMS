@@ -1,12 +1,14 @@
 'use client';
 
-import { formatLkr, type AdminPaymentRow } from '@lms/shared';
+import { formatLkr, type ActivityEntry, type AdminPaymentRow } from '@lms/shared';
 import {
   ArrowRight,
   BookOpen,
   CircleCheck,
   CreditCard,
   GraduationCap,
+  History,
+  Megaphone,
   Presentation,
   Receipt,
   Settings,
@@ -17,9 +19,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Alert, Avatar, buttonClass, EmptyState, SectionHeader, Skeleton, StatCard } from '@/components/ui';
+import { ActivityFeed } from '@/features/admin/components/ActivityFeed';
 import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
 import { formatDate } from '@/features/payments/components/shared';
-import { authApi, coursesApi, enrollApi } from '@/lib/api';
+import { authApi, communityApi, coursesApi, enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 
 type Overview = {
@@ -33,7 +36,9 @@ type Overview = {
 
 const LINKS: { href: string; icon: LucideIcon; title: string; text: string }[] = [
   { href: '/admin/users', icon: Users, title: 'Users', text: 'Create accounts, reset passwords and disable access.' },
-  { href: '/admin/courses', icon: BookOpen, title: 'Courses', text: 'Review every teacher’s courses and unpublish if needed.' },
+  { href: '/admin/courses', icon: BookOpen, title: 'Courses', text: 'Create, edit and publish courses for any teacher.' },
+  { href: '/admin/announcements', icon: Megaphone, title: 'Announcements', text: 'Post news and seminars for everyone.' },
+  { href: '/admin/activity', icon: History, title: 'Activity', text: 'Who created, edited or published what.' },
   { href: '/admin/payments', icon: CreditCard, title: 'Payments', text: 'Check bank slips and approve students for their courses.' },
   { href: '/admin/settings', icon: Settings, title: 'Settings', text: 'The bank account students deposit course fees into.' },
 ];
@@ -41,7 +46,15 @@ const LINKS: { href: string; icon: LucideIcon; title: string; text: string }[] =
 export default function Page() {
   const { user } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
+  const [activity, setActivity] = useState<ActivityEntry[] | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    communityApi.activity({ category: 'content', pageSize: 6 }).then(
+      (d) => setActivity(d.items),
+      () => setActivity([]),
+    );
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -155,6 +168,26 @@ export default function Page() {
               ))}
             </ul>
           )}
+
+          <div className="mt-10">
+            <SectionHeader
+              title="Recent course activity"
+              description="Who created, edited or published courses and lessons — admin or teacher."
+              actions={
+                <Link href="/admin/activity" className={buttonClass('ghost', 'sm')}>
+                  View all
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              }
+            />
+            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-1 shadow-card">
+              {activity ? (
+                <ActivityFeed entries={activity} compact empty="No course changes yet." />
+              ) : (
+                <Skeleton className="my-4 h-24 rounded-xl" />
+              )}
+            </div>
+          </div>
         </section>
 
         {/* Shortcuts */}

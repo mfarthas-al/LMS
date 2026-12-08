@@ -1,0 +1,52 @@
+# Render Blueprint for the API (free test hosting). See docs/DEPLOY.md for the full steps.
+# Render → New → Blueprint → pick this repo. Values marked `sync: false` are asked for once.
+services:
+  - type: web
+    name: lms-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Node version comes from .nvmrc (24). pnpm version from package.json "packageManager".
+    buildCommand: >-
+      npm install -g pnpm@9.15.0 &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @lms/api prisma:generate &&
+      pnpm turbo run build --filter=@lms/api
+    # Free plan has no pre-deploy step, so migrations run at start (they are a no-op when up to date).
+    startCommand: pnpm --filter @lms/api prisma:deploy && pnpm --filter @lms/api start
+    healthCheckPath: /api/v1/health
+    # Only redeploy when the API or the shared packages change.
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - package.json
+        - pnpm-lock.yaml
+        - render.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Render's disk is wiped on every deploy, so payment slips are kept in Postgres.
+      - key: STORAGE_DRIVER
+        value: database
+      # Render's load balancer + the Vercel proxy in front of the API.
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      - key: PAYHERE_SANDBOX
+        value: "true"
+      # Neon, the UNPOOLED connection string (host without "-pooler").
+      - key: DATABASE_URL
+        sync: false
+      # Upstash, the TLS URL that starts with rediss://
+      - key: REDIS_URL
+        sync: false
+      # The web app's address, e.g. https://lms-web.vercel.app (comma-separate if several).
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: VIDEO_TOKEN_SECRET
+        generateValue: true

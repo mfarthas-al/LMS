@@ -7,6 +7,11 @@ const durationSchema = z.string().regex(/^\d+[smhd]$/, 'Use a duration like 15m,
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
+  /**
+   * How many proxies sit in front of the API (Express "trust proxy"), so req.ip is the real
+   * client for rate limits and audit logs. 0 locally; on Render behind the Vercel proxy, 2.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   /** Comma-separated browser origins allowed to call the API with cookies, e.g. the web app. */
   CORS_ORIGINS: z
     .string()
@@ -25,7 +30,12 @@ const envSchema = z.object({
   JWT_REFRESH_TTL: durationSchema.default('30d'),
   MAX_ACTIVE_DEVICES_PER_STUDENT: z.coerce.number().int().min(1).default(2),
   VIDEO_TOKEN_SECRET: z.string().min(32),
-  /** Where private uploads (payment slips) are kept when using local-disk storage. */
+  /**
+   * Where private uploads (payment slips) are kept: "local" disk (development) or "database"
+   * (Postgres, for free hosts whose disk is wiped on every deploy).
+   */
+  STORAGE_DRIVER: z.enum(['local', 'database']).default('local'),
+  /** Folder for local-disk storage. */
   STORAGE_LOCAL_DIR: z.string().default('uploads'),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

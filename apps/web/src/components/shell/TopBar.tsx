@@ -1,11 +1,15 @@
 'use client';
 
-import { Bell, ChevronDown, KeyRound, LifeBuoy, LogOut, Search, UserRound } from 'lucide-react';
+import type { Announcement } from '@lms/shared';
+import { Bell, ChevronDown, KeyRound, LifeBuoy, LogOut, Megaphone, Search, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Avatar } from '@/components/ui';
+import { ANNOUNCEMENTS_CHANGED } from '@/features/announcements/events';
+import { RoleBadge, timeAgo } from '@/features/admin/components/ActivityFeed';
+import { communityApi } from '@/lib/api';
 import { ROLE_HOME, ROLE_LABEL } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
@@ -76,31 +80,101 @@ export function TopBar() {
 }
 
 /** Bell with an inbox panel. Notifications are not stored yet, so it shows an empty state. */
+function readSeen(key: string): number {
+  try {
+    return Number(localStorage.getItem(key) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Bell with the latest announcements. A dot shows posts newer than the last time it was opened. */
 export function NotificationsMenu() {
+  const { user } = useAuth();
+  const pathname = usePathname();
   const { open, setOpen, ref } = useDropdown();
+  const [items, setItems] = useState<Announcement[] | null>(null);
+  const [seenAt, setSeenAt] = useState(0);
+  const seenKey = user ? `lms.announcements.seen.${user.id}` : '';
+
+  useEffect(() => {
+    if (!seenKey) return;
+    setSeenAt(readSeen(seenKey));
+    const load = () => communityApi.announcements({ pageSize: 5 }).then((d) => setItems(d.items), () => setItems([]));
+    load();
+    window.addEventListener(ANNOUNCEMENTS_CHANGED, load);
+    return () => window.removeEventListener(ANNOUNCEMENTS_CHANGED, load);
+  }, [seenKey, pathname]);
+
+  const unread = (items ?? []).filter((a) => a.author.id !== user?.id && new Date(a.createdAt).getTime() > seenAt).length;
+  const base = user ? ROLE_HOME[user.role] : '';
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && items?.length) {
+      const newest = Math.max(...items.map((a) => new Date(a.createdAt).getTime()));
+      try {
+        localStorage.setItem(seenKey, String(newest));
+      } catch {
+        /* private mode: the dot just stays */
+      }
+      setSeenAt(newest);
+    }
+  }
+
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
         aria-expanded={open}
-        aria-label="Notifications"
-        className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 lg:h-12 lg:w-12 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-card"
+        aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
+        className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 lg:h-12 lg:w-12 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-card"
       >
         <Bell className="h-5 w-5" aria-hidden />
+        {unread > 0 && (
+          <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white ring-2 ring-white lg:right-2 lg:top-2">
+            {unread}
+          </span>
+        )}
       </button>
       {open && (
         <Panel className="w-[min(22rem,calc(100vw-2rem))]">
           <div className="flex items-center justify-between border-b border-slate-200/70 px-4 py-3">
-            <p className="text-sm font-semibold">Notifications</p>
+            <p className="text-sm font-semibold">Announcements</p>
+            <Link href={`${base}/announcements`} className="text-xs font-medium text-brand-600 hover:text-brand-700">
+              View all
+            </Link>
           </div>
-          <div className="flex flex-col items-center px-6 py-10 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-              <Bell className="h-5 w-5" aria-hidden />
-            </span>
-            <p className="mt-3 text-sm font-semibold">You’re all caught up</p>
-            <p className="mt-1 text-xs text-slate-500">Payment updates and new lessons will appear here.</p>
-          </div>
+          {items && items.length > 0 ? (
+            <ul className="max-h-[22rem] divide-y divide-slate-200/70 overflow-y-auto">
+              {items.map((a) => (
+                <li key={a.id}>
+                  <Link href={`${base}/announcements`} className="flex gap-3 px-4 py-3 transition hover:bg-slate-50">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                      <Megaphone className="h-4 w-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-sm font-medium text-slate-900">{a.title}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                        {a.author.name}
+                        <RoleBadge role={a.author.role} />· {timeAgo(a.createdAt)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-col items-center px-6 py-10 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                <Bell className="h-5 w-5" aria-hidden />
+              </span>
+              <p className="mt-3 text-sm font-semibold">You’re all caught up</p>
+              <p className="mt-1 text-xs text-slate-500">New announcements will appear here.</p>
+            </div>
+          )}
         </Panel>
       )}
     </div>
