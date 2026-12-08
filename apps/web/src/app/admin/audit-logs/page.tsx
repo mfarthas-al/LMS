@@ -1,3 +1,6 @@
+import { redirect } from 'next/navigation';
+
+/** Old placeholder route; the activity trail lives at /admin/activity. */
 export default function Page() {
-  return <h1 className="text-2xl font-semibold">Audit logs</h1>;
+  redirect('/admin/activity');
 }

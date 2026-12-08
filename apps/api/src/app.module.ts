@@ -21,6 +21,8 @@ import { StorageModule } from './modules/storage/storage.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { AnnouncementsModule } from './modules/announcements/announcements.module';
+import { TeacherModule } from './modules/teacher/teacher.module';
 
 @Module({
   imports: [
@@ -42,6 +44,8 @@ import { AuditModule } from './modules/audit/audit.module';
     NotificationsModule,
     AdminModule,
     AuditModule,
+    AnnouncementsModule,
+    TeacherModule,
   ],
   providers: [
     // Secure by default, in this order:

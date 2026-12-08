@@ -18,18 +18,26 @@ function toCents(value: string): number {
   return value.trim() === '' || !Number.isFinite(n) ? Number.NaN : Math.round(n * 100);
 }
 
-/** Title, description, grade, subject, medium and price. Used for "New course" and "Edit details". */
+export type TeacherOption = { id: string; name: string; role: string };
+
+/**
+ * Title, description, grade, subject, medium and price. Used for "New course" and "Edit details".
+ * Pass `teachers` (admins) to also choose which teacher the course belongs to.
+ */
 export function CourseDetailsForm({
   initial,
   submitLabel,
   onSubmit,
   onCancel,
+  teachers,
 }: {
   initial?: ManagedCourse;
   submitLabel: string;
   onSubmit: (input: CourseCreateInput) => Promise<void>;
   onCancel?: () => void;
+  teachers?: TeacherOption[] | null;
 }) {
+  const [teacherId, setTeacherId] = useState(initial?.teacher.id ?? '');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [grade, setGrade] = useState(initial?.grade ?? '');
@@ -50,9 +58,11 @@ export function CourseDetailsForm({
       subject,
       medium: medium || null,
       priceCents: toCents(price),
+      ...(teachers ? { teacherId: teacherId || undefined } : {}),
     });
+    if (teachers && !teacherId) errors.teacherId = 'Choose the teacher this course belongs to';
     setErrors(errors);
-    if (!data) return;
+    if (!data || errors.teacherId) return;
     setLoading(true);
     try {
       await onSubmit(data);
@@ -68,6 +78,34 @@ export function CourseDetailsForm({
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Alert>{formError}</Alert>
+      {teachers !== undefined && (
+        <div className="space-y-1.5">
+          <Select
+            label="Teacher"
+            value={teacherId}
+            onChange={(e) => setTeacherId(e.target.value)}
+            disabled={!teachers}
+            aria-invalid={!!errors.teacherId}
+          >
+            <option value="">{teachers ? 'Choose a teacher…' : 'Loading teachers…'}</option>
+            {/* Keep the current owner selectable even if their account isn't in the list. */}
+            {initial && !teachers?.some((t) => t.id === initial.teacher.id) && (
+              <option value={initial.teacher.id}>{initial.teacher.name}</option>
+            )}
+            {teachers?.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+                {t.role === 'ADMIN' ? ' (Admin)' : ''}
+              </option>
+            ))}
+          </Select>
+          {errors.teacherId ? (
+            <p className="text-sm text-red-600">{errors.teacherId}</p>
+          ) : (
+            <p className="text-sm text-slate-500">The course appears under this teacher’s name. You can change it later.</p>
+          )}
+        </div>
+      )}
       <Field
         label="Course title"
         placeholder="e.g. Combined Maths — 2027 A/L Theory"

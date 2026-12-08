@@ -11,3 +11,8 @@ export * from './types/learn';
 export * from './schemas/learn';
 export * from './types/payments';
 export * from './schemas/payments';
+export * from './constants/activity';
+export * from './schemas/activity';
+export * from './schemas/announcements';
+export * from './schemas/teacher';
+export * from './types/community';

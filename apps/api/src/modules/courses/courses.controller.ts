@@ -23,24 +23,30 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { RequestUser } from '../../common/types/request-user';
+import { ActivityService } from '../audit/activity.service';
 import { CoursesService } from './courses.service';
 import { YouTubeService } from './youtube.service';
 
+/** Teachers (their own courses) and admins (any course). */
+const STAFF = ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] as const;
+
 /**
- * Course authoring. Teachers manage their own courses; admins can view all and unpublish.
+ * Course authoring. Teachers manage their own courses; admins can do the same on any course.
+ * Every change is recorded in the activity trail (who, which role, which course).
  *   GET    /courses/manage                 list (teacher: own, admin: all)
  *   GET    /courses/manage/:id             full course with units, lessons and video IDs
- *   POST   /courses                        create (teacher)
- *   PATCH  /courses/:id                    edit details (owner)
- *   PATCH  /courses/:id/publish            { isPublished } (owner; admins may only unpublish)
- *   DELETE /courses/:id                    delete if nobody has paid (owner)
+ *   GET    /courses/manage/:id/activity    who changed what in this course
+ *   POST   /courses                        create (teacher: own; admin: { teacherId } required)
+ *   PATCH  /courses/:id                    edit details (owner or admin; only admins may change teacherId)
+ *   PATCH  /courses/:id/publish            { isPublished } (owner or admin)
+ *   DELETE /courses/:id                    delete if nobody has paid (owner or admin)
  *   POST   /courses/:id/units              add unit
  *   PUT    /courses/:id/units/order        { ids } reorder units
  *   PATCH  /units/:id   DELETE /units/:id
  *   POST   /units/:id/lessons              add lesson
  *   PUT    /units/:id/lessons/order        { ids } reorder lessons
  *   PATCH  /lessons/:id DELETE /lessons/:id
- *   POST   /youtube/check                  { url } → title + thumbnail (teacher)
+ *   POST   /youtube/check                  { url } → title + thumbnail
  * Mutations return the updated course tree.
  */
 @Controller()
@@ -48,6 +54,7 @@ export class CoursesController {
   constructor(
     private readonly courses: CoursesService,
     private readonly youtube: YouTubeService,
+    private readonly activity: ActivityService,
   ) {}
 
   @Get('courses/manage')
@@ -65,8 +72,15 @@ export class CoursesController {
     return this.courses.get(actor, id);
   }
 
+  @Get('courses/manage/:id/activity')
+  @Roles(...STAFF)
+  async courseActivity(@CurrentUser() actor: RequestUser, @Param('id') id: string) {
+    await this.courses.get(actor, id); // 404 unless the viewer may see the course
+    return this.activity.forCourse(id);
+  }
+
   @Post('courses')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   create(
     @CurrentUser() actor: RequestUser,
     @Body(new ZodValidationPipe(courseCreateSchema)) body: CourseCreateInput,
@@ -76,13 +90,14 @@ export class CoursesController {
   }
 
   @Patch('courses/:id')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   update(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(courseUpdateSchema)) body: CourseUpdateInput,
+    @Req() req: Request,
   ) {
-    return this.courses.update(actor, id, body);
+    return this.courses.update(actor, id, body, req.ip);
   }
 
   @Patch('courses/:id/publish')
@@ -97,86 +112,92 @@ export class CoursesController {
   }
 
   @Delete('courses/:id')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@CurrentUser() actor: RequestUser, @Param('id') id: string, @Req() req: Request) {
     return this.courses.remove(actor, id, req.ip);
   }
 
   @Post('courses/:id/units')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   addUnit(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(unitSchema)) body: UnitInput,
+    @Req() req: Request,
   ) {
-    return this.courses.addUnit(actor, id, body);
+    return this.courses.addUnit(actor, id, body, req.ip);
   }
 
   @Put('courses/:id/units/order')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   reorderUnits(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(reorderSchema)) body: ReorderInput,
+    @Req() req: Request,
   ) {
-    return this.courses.reorderUnits(actor, id, body.ids);
+    return this.courses.reorderUnits(actor, id, body.ids, req.ip);
   }
 
   @Patch('units/:id')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   updateUnit(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(unitSchema)) body: UnitInput,
+    @Req() req: Request,
   ) {
-    return this.courses.updateUnit(actor, id, body);
+    return this.courses.updateUnit(actor, id, body, req.ip);
   }
 
   @Delete('units/:id')
-  @Roles('TEACHER')
-  removeUnit(@CurrentUser() actor: RequestUser, @Param('id') id: string) {
-    return this.courses.removeUnit(actor, id);
+  @Roles(...STAFF)
+  removeUnit(@CurrentUser() actor: RequestUser, @Param('id') id: string, @Req() req: Request) {
+    return this.courses.removeUnit(actor, id, req.ip);
   }
 
   @Post('units/:id/lessons')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   addLesson(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(lessonCreateSchema)) body: LessonCreateInput,
+    @Req() req: Request,
   ) {
-    return this.courses.addLesson(actor, id, body);
+    return this.courses.addLesson(actor, id, body, req.ip);
   }
 
   @Put('units/:id/lessons/order')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   reorderLessons(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(reorderSchema)) body: ReorderInput,
+    @Req() req: Request,
   ) {
-    return this.courses.reorderLessons(actor, id, body.ids);
+    return this.courses.reorderLessons(actor, id, body.ids, req.ip);
   }
 
   @Patch('lessons/:id')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   updateLesson(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(lessonUpdateSchema)) body: LessonUpdateInput,
+    @Req() req: Request,
   ) {
-    return this.courses.updateLesson(actor, id, body);
+    return this.courses.updateLesson(actor, id, body, req.ip);
   }
 
   @Delete('lessons/:id')
-  @Roles('TEACHER')
-  removeLesson(@CurrentUser() actor: RequestUser, @Param('id') id: string) {
-    return this.courses.removeLesson(actor, id);
+  @Roles(...STAFF)
+  removeLesson(@CurrentUser() actor: RequestUser, @Param('id') id: string, @Req() req: Request) {
+    return this.courses.removeLesson(actor, id, req.ip);
   }
 
   @Post('youtube/check')
-  @Roles('TEACHER')
+  @Roles(...STAFF)
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   checkVideo(@Body(new ZodValidationPipe(youtubeCheckSchema)) body: { url: string | null }) {

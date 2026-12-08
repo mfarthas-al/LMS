@@ -29,8 +29,8 @@ enum PaymentMethod {
 }
 
 enum PaymentStatus {
-  PENDING          // online checkout started
-  PENDING_REVIEW   // manual slip uploaded, waiting for admin
+  PENDING // online checkout started
+  PENDING_REVIEW // manual slip uploaded, waiting for admin
   SUCCESS
   FAILED
   REJECTED
@@ -39,54 +39,55 @@ enum PaymentStatus {
 }
 
 model User {
-  id            String       @id @default(cuid())
-  role          Role         @default(STUDENT)
-  name          String
-  email         String       @unique
-  emailVerified Boolean      @default(false)
-  passwordHash  String?      // null for Google-only accounts
-  googleId      String?      @unique
-  authProvider  AuthProvider @default(EMAIL)
-  phone         String?      @unique // E.164, e.g. +94771234567 — required before buying/watching
-  phoneVerified Boolean      @default(false)
-  isActive      Boolean      @default(true)
+  id                 String       @id @default(cuid())
+  role               Role         @default(STUDENT)
+  name               String
+  email              String       @unique
+  emailVerified      Boolean      @default(false)
+  passwordHash       String? // null for Google-only accounts
+  googleId           String?      @unique
+  authProvider       AuthProvider @default(EMAIL)
+  phone              String?      @unique // E.164, e.g. +94771234567 — required before buying/watching
+  phoneVerified      Boolean      @default(false)
+  isActive           Boolean      @default(true)
   /// Set for accounts created by an admin with a temporary password.
-  mustChangePassword Boolean @default(false)
+  mustChangePassword Boolean      @default(false)
   passwordChangedAt  DateTime?
   lastLoginAt        DateTime?
   /// Admin who created this account. Null for self-registered accounts and the seeded super admin.
-  createdById   String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdById        String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
-  createdBy       User?         @relation("CreatedUsers", fields: [createdById], references: [id], onDelete: SetNull)
-  createdUsers    User[]        @relation("CreatedUsers")
-  sessions        Session[]
-  coursesTaught   Course[]      @relation("TeacherCourses")
-  enrollments     Enrollment[]
-  payments        Payment[]     @relation("StudentPayments")
-  reviewedPayments Payment[]    @relation("ReviewerPayments")
-  auditLogs       AuditLog[]
+  createdBy        User?          @relation("CreatedUsers", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers     User[]         @relation("CreatedUsers")
+  sessions         Session[]
+  coursesTaught    Course[]       @relation("TeacherCourses")
+  enrollments      Enrollment[]
+  payments         Payment[]      @relation("StudentPayments")
+  reviewedPayments Payment[]      @relation("ReviewerPayments")
+  auditLogs        AuditLog[]
+  announcements    Announcement[]
 
   @@index([role])
 }
 
 /// One row per signed-in device. Refresh tokens are stored hashed.
 model Session {
-  id               String    @id @default(cuid())
-  userId           String
-  refreshTokenHash String
+  id                       String    @id @default(cuid())
+  userId                   String
+  refreshTokenHash         String
   /// Hash of the token this one replaced. A request with it shortly after rotation is a
   /// harmless race (two tabs refreshing at once); later it means the token was stolen.
   previousRefreshTokenHash String?
-  rotatedAt        DateTime?
-  deviceName       String?
-  ip               String?
-  userAgent        String?
-  lastUsedAt       DateTime  @default(now())
-  expiresAt        DateTime
-  revokedAt        DateTime?
-  createdAt        DateTime  @default(now())
+  rotatedAt                DateTime?
+  deviceName               String?
+  ip                       String?
+  userAgent                String?
+  lastUsedAt               DateTime  @default(now())
+  expiresAt                DateTime
+  revokedAt                DateTime?
+  createdAt                DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -94,19 +95,19 @@ model Session {
 }
 
 model Course {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   teacherId   String
   title       String
   description String?
-  grade       String?  // e.g. "Grade 11", "A/L 2027"
+  grade       String? // e.g. "Grade 11", "A/L 2027"
   subject     String?
-  medium      String?  // Sinhala / Tamil / English
-  priceCents  Int      // LKR cents
-  isPublished Boolean  @default(false)
+  medium      String? // Sinhala / Tamil / English
+  priceCents  Int // LKR cents
+  isPublished Boolean   @default(false)
   /// First time the course was published. Unpublishing keeps it.
   publishedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id])
   units       Unit[]
@@ -122,7 +123,7 @@ model Unit {
   courseId   String
   title      String
   position   Int
-  priceCents Int?     // optional: sell a single unit
+  priceCents Int? // optional: sell a single unit
   createdAt  DateTime @default(now())
 
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -157,7 +158,7 @@ model Material {
   id         String   @id @default(cuid())
   lessonId   String
   title      String
-  storageKey String   // key in the private bucket
+  storageKey String // key in the private bucket
   mimeType   String
   sizeBytes  Int
   createdAt  DateTime @default(now())
@@ -193,9 +194,9 @@ model Payment {
   status            PaymentStatus
   amountCents       Int
   currency          String        @default("LKR")
-  provider          String?       // "payhere"
+  provider          String? // "payhere"
   providerReference String?       @unique // gateway payment ID — unique to block double-processing
-  slipStorageKey    String?       // manual slip in the private bucket
+  slipStorageKey    String? // manual slip in the private bucket
   slipMimeType      String?
   slipSizeBytes     Int?
   /// SHA-256 of the slip file: the same slip can't be submitted twice.
@@ -224,7 +225,7 @@ model Payment {
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?
-  action     String   // e.g. "payment.approved", "auth.login", "user.role_changed"
+  action     String // e.g. "payment.approved", "auth.login", "user.role_changed"
   targetType String?
   targetId   String?
   metadata   Json?
@@ -243,4 +244,30 @@ model Setting {
   value       Json
   updatedById String?
   updatedAt   DateTime @updatedAt
+}
+
+/// News for everyone (e.g. a seminar). Posted by an admin or a teacher; visible to every signed-in user.
+model Announcement {
+  id        String   @id @default(cuid())
+  authorId  String
+  title     String
+  body      String
+  /// Planned photo upload (private bucket key). Not enabled yet, so always null.
+  imageKey  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([createdAt])
+  @@index([authorId])
+}
+
+/// Private file bytes kept in Postgres when STORAGE_DRIVER=database (free hosting with no disk).
+/// Keys match the local-disk / bucket layout, so files can later be copied to R2 unchanged.
+model StoredFile {
+  key       String   @id
+  data      Bytes
+  sizeBytes Int
+  createdAt DateTime @default(now())
 }

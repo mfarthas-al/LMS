@@ -15,6 +15,8 @@ export interface CourseSummary {
   teacher: { id: string; name: string };
   unitCount: number;
   lessonCount: number;
+  /** Students with active access to the whole course. */
+  enrolledCount: number;
 }
 
 /** Authoring view (course owner and admins only): includes video IDs. */
@@ -38,8 +40,10 @@ export interface ManagedCourse extends CourseSummary {
   units: ManagedUnit[];
   /** True when students have bought it; such courses can be unpublished but not deleted. */
   hasStudents: boolean;
-  /** Whether the viewer may edit content (owner only; admins may only unpublish). */
+  /** Whether the viewer may edit content (the owning teacher, or an admin). */
   canEdit: boolean;
+  /** Whether the viewer may change the owning teacher (admins). */
+  canChangeTeacher: boolean;
 }
 
 export interface YouTubeCheckResult {

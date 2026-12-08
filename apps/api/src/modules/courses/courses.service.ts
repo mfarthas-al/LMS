@@ -24,9 +24,12 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { YouTubeService } from './youtube.service';
 
+const activeEnrollment = () => ({ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
+
 const summaryInclude = {
   teacher: { select: { id: true, name: true } },
   units: { select: { _count: { select: { lessons: true } } } },
+  _count: { select: { enrollments: { where: activeEnrollment() } } },
 } satisfies Prisma.CourseInclude;
 
 const managedInclude = {
@@ -43,10 +46,17 @@ type ManagedRow = Prisma.CourseGetPayload<{ include: typeof managedInclude }>;
 
 const notFound = () => new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
 
+/** The course a change belongs to, for the activity trail. */
+type CourseRef = { id: string; title: string; teacherId: string };
+const courseRefSelect = { id: true, title: true, teacherId: true } as const;
+type Details = Record<string, string | number | boolean | null>;
+
 /**
  * Course authoring (courses → units → lessons).
  * - A teacher sees and edits only their own courses. Other teachers' courses look like 404s.
- * - Admins see every course and may unpublish one, but don't edit content.
+ * - Admins can do everything a teacher can, on any course, and also choose or change its teacher.
+ * - Every change is written to the audit log with the actor, their role at the time and the
+ *   course it belongs to, so admins can see who created, edited or published what.
  * - Publishing needs at least one lesson with a video. A course students have paid for
  *   can be unpublished (hidden from the catalogue) but not deleted.
  */
@@ -91,13 +101,21 @@ export class CoursesService {
   async get(actor: RequestUser, courseId: string): Promise<ManagedCourse> {
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, include: managedInclude });
     if (!course || !this.canView(actor, course.teacherId)) throw notFound();
-    return toManaged(course, actor);
+    const enrolled = await this.prisma.enrollment.count({ where: { courseId, ...activeEnrollment() } });
+    return toManaged(course, actor, enrolled);
   }
 
   async create(actor: RequestUser, input: CourseCreateInput, ip?: string): Promise<ManagedCourse> {
+    let teacherId = actor.id;
+    if (isAdminRole(actor.role)) {
+      if (!input.teacherId) {
+        throw new BadRequestException({ code: 'TEACHER_REQUIRED', message: 'Choose the teacher this course belongs to.' });
+      }
+      teacherId = (await this.assertTeacher(input.teacherId)).id;
+    }
     const course = await this.prisma.course.create({
       data: {
-        teacherId: actor.id,
+        teacherId,
         title: input.title,
         description: input.description ?? null,
         grade: input.grade ?? null,
@@ -106,24 +124,44 @@ export class CoursesService {
         priceCents: input.priceCents,
       },
     });
-    await this.audit.log({ action: 'course.created', actorId: actor.id, targetType: 'Course', targetId: course.id, ip });
+    await this.trail(actor, 'course.created', course, { targetType: 'Course', targetId: course.id }, {}, ip);
     return this.get(actor, course.id);
   }
 
-  async update(actor: RequestUser, courseId: string, input: CourseUpdateInput): Promise<ManagedCourse> {
-    await this.ownCourse(actor, courseId);
-    await this.prisma.course.update({ where: { id: courseId }, data: input });
+  async update(actor: RequestUser, courseId: string, input: CourseUpdateInput, ip?: string): Promise<ManagedCourse> {
+    const course = await this.ownCourse(actor, courseId);
+    const { teacherId, ...fields } = input;
+
+    if (teacherId !== undefined && teacherId !== course.teacherId) {
+      if (!isAdminRole(actor.role)) {
+        throw new ForbiddenException({ code: 'NOT_ADMIN', message: 'Only an admin can change the course teacher.' });
+      }
+      const [from, to] = await Promise.all([
+        this.prisma.user.findUnique({ where: { id: course.teacherId }, select: { name: true } }),
+        this.assertTeacher(teacherId),
+      ]);
+      await this.prisma.course.update({ where: { id: courseId }, data: { teacherId: to.id } });
+      await this.trail(
+        actor,
+        'course.teacher_changed',
+        { ...course, teacherId: to.id },
+        { targetType: 'Course', targetId: courseId },
+        { fromTeacherName: from?.name ?? null, teacherName: to.name },
+        ip,
+      );
+    }
+
+    const changed = Object.keys(fields).filter((k) => fields[k as keyof typeof fields] !== undefined);
+    if (changed.length > 0) {
+      const updated = await this.prisma.course.update({ where: { id: courseId }, data: fields, select: courseRefSelect });
+      await this.trail(actor, 'course.updated', updated, { targetType: 'Course', targetId: courseId }, { fields: changed.join(', ') }, ip);
+    }
     return this.get(actor, courseId);
   }
 
   async setPublished(actor: RequestUser, courseId: string, isPublished: boolean, ip?: string) {
     const course = await this.prisma.course.findUnique({ where: { id: courseId } });
-    if (!course || !this.canView(actor, course.teacherId)) throw notFound();
-    const isOwner = course.teacherId === actor.id;
-    // Admins can take a course down, but only its teacher can put it up.
-    if (!isOwner && (isPublished || !isAdminRole(actor.role))) {
-      throw new ForbiddenException({ code: 'NOT_COURSE_OWNER', message: 'Only the course teacher can publish it' });
-    }
+    if (!course || !this.canEdit(actor, course.teacherId)) throw notFound();
 
     if (isPublished && !course.isPublished) {
       const playable = await this.prisma.lesson.count({
@@ -142,20 +180,20 @@ export class CoursesService {
         where: { id: courseId },
         data: { isPublished, ...(isPublished && !course.publishedAt ? { publishedAt: new Date() } : {}) },
       });
-      await this.audit.log({
-        action: isPublished ? 'course.published' : 'course.unpublished',
-        actorId: actor.id,
-        targetType: 'Course',
-        targetId: courseId,
-        metadata: isOwner ? undefined : { byAdmin: true, teacherId: course.teacherId },
+      await this.trail(
+        actor,
+        isPublished ? 'course.published' : 'course.unpublished',
+        course,
+        { targetType: 'Course', targetId: courseId },
+        {},
         ip,
-      });
+      );
     }
     return this.get(actor, courseId);
   }
 
   async remove(actor: RequestUser, courseId: string, ip?: string): Promise<void> {
-    await this.ownCourse(actor, courseId);
+    const course = await this.ownCourse(actor, courseId);
     const [enrollments, payments] = await Promise.all([
       this.prisma.enrollment.count({ where: { courseId } }),
       this.prisma.payment.count({ where: { courseId } }),
@@ -167,27 +205,36 @@ export class CoursesService {
       });
     }
     await this.prisma.course.delete({ where: { id: courseId } });
-    await this.audit.log({ action: 'course.deleted', actorId: actor.id, targetType: 'Course', targetId: courseId, ip });
+    await this.trail(actor, 'course.deleted', course, { targetType: 'Course', targetId: courseId }, {}, ip);
   }
 
   // ---------- units ----------
 
-  async addUnit(actor: RequestUser, courseId: string, input: UnitInput): Promise<ManagedCourse> {
-    await this.ownCourse(actor, courseId);
+  async addUnit(actor: RequestUser, courseId: string, input: UnitInput, ip?: string): Promise<ManagedCourse> {
+    const course = await this.ownCourse(actor, courseId);
     const last = await this.prisma.unit.aggregate({ where: { courseId }, _max: { position: true } });
-    await this.prisma.unit.create({
+    const unit = await this.prisma.unit.create({
       data: { courseId, title: input.title, position: (last._max.position ?? 0) + 1 },
     });
+    await this.trail(actor, 'unit.created', course, { targetType: 'Unit', targetId: unit.id }, { unitTitle: unit.title }, ip);
     return this.touchAndGet(actor, courseId);
   }
 
-  async updateUnit(actor: RequestUser, unitId: string, input: UnitInput): Promise<ManagedCourse> {
+  async updateUnit(actor: RequestUser, unitId: string, input: UnitInput, ip?: string): Promise<ManagedCourse> {
     const unit = await this.ownUnit(actor, unitId);
     await this.prisma.unit.update({ where: { id: unitId }, data: { title: input.title } });
+    await this.trail(
+      actor,
+      'unit.updated',
+      unit.course,
+      { targetType: 'Unit', targetId: unitId },
+      { fromUnitTitle: unit.title, unitTitle: input.title },
+      ip,
+    );
     return this.touchAndGet(actor, unit.courseId);
   }
 
-  async removeUnit(actor: RequestUser, unitId: string): Promise<ManagedCourse> {
+  async removeUnit(actor: RequestUser, unitId: string, ip?: string): Promise<ManagedCourse> {
     const unit = await this.ownUnit(actor, unitId);
     const [enrollments, payments] = await Promise.all([
       this.prisma.enrollment.count({ where: { unitId } }),
@@ -197,27 +244,29 @@ export class CoursesService {
       throw new ConflictException({ code: 'UNIT_HAS_STUDENTS', message: 'Students have paid for this unit.' });
     }
     await this.prisma.unit.delete({ where: { id: unitId } }); // lessons cascade
+    await this.trail(actor, 'unit.deleted', unit.course, { targetType: 'Unit', targetId: unitId }, { unitTitle: unit.title }, ip);
     return this.touchAndGet(actor, unit.courseId);
   }
 
-  async reorderUnits(actor: RequestUser, courseId: string, ids: string[]): Promise<ManagedCourse> {
-    await this.ownCourse(actor, courseId);
+  async reorderUnits(actor: RequestUser, courseId: string, ids: string[], ip?: string): Promise<ManagedCourse> {
+    const course = await this.ownCourse(actor, courseId);
     const current = await this.prisma.unit.findMany({ where: { courseId }, select: { id: true } });
     assertSameSet(current.map((u) => u.id), ids);
     await this.prisma.$transaction(
       ids.map((id, i) => this.prisma.unit.update({ where: { id }, data: { position: i + 1 } })),
     );
+    await this.trail(actor, 'unit.reordered', course, { targetType: 'Course', targetId: courseId }, {}, ip);
     return this.touchAndGet(actor, courseId);
   }
 
   // ---------- lessons ----------
 
-  async addLesson(actor: RequestUser, unitId: string, input: LessonCreateInput): Promise<ManagedCourse> {
+  async addLesson(actor: RequestUser, unitId: string, input: LessonCreateInput, ip?: string): Promise<ManagedCourse> {
     const unit = await this.ownUnit(actor, unitId);
     const videoId = input.youtubeUrl ?? null;
     if (videoId) await this.youtube.assertUsable(videoId);
     const last = await this.prisma.lesson.aggregate({ where: { unitId }, _max: { position: true } });
-    await this.prisma.lesson.create({
+    const lesson = await this.prisma.lesson.create({
       data: {
         unitId,
         title: input.title,
@@ -227,10 +276,18 @@ export class CoursesService {
         position: (last._max.position ?? 0) + 1,
       },
     });
+    await this.trail(
+      actor,
+      'lesson.created',
+      unit.course,
+      { targetType: 'Lesson', targetId: lesson.id },
+      { unitTitle: unit.title, lessonTitle: lesson.title, hasVideo: !!videoId },
+      ip,
+    );
     return this.touchAndGet(actor, unit.courseId);
   }
 
-  async updateLesson(actor: RequestUser, lessonId: string, input: LessonUpdateInput): Promise<ManagedCourse> {
+  async updateLesson(actor: RequestUser, lessonId: string, input: LessonUpdateInput, ip?: string): Promise<ManagedCourse> {
     const lesson = await this.ownLesson(actor, lessonId);
     const { youtubeUrl, ...rest } = input;
     if (youtubeUrl && youtubeUrl !== lesson.youtubeVideoId) await this.youtube.assertUsable(youtubeUrl);
@@ -238,22 +295,44 @@ export class CoursesService {
       where: { id: lessonId },
       data: { ...rest, ...(youtubeUrl !== undefined ? { youtubeVideoId: youtubeUrl } : {}) },
     });
+    const videoChanged = youtubeUrl !== undefined && youtubeUrl !== lesson.youtubeVideoId;
+    await this.trail(
+      actor,
+      'lesson.updated',
+      lesson.unit.course,
+      { targetType: 'Lesson', targetId: lessonId },
+      {
+        unitTitle: lesson.unit.title,
+        lessonTitle: input.title ?? lesson.title,
+        ...(videoChanged ? { videoChanged: true, hasVideo: !!youtubeUrl } : {}),
+      },
+      ip,
+    );
     return this.touchAndGet(actor, lesson.unit.courseId);
   }
 
-  async removeLesson(actor: RequestUser, lessonId: string): Promise<ManagedCourse> {
+  async removeLesson(actor: RequestUser, lessonId: string, ip?: string): Promise<ManagedCourse> {
     const lesson = await this.ownLesson(actor, lessonId);
     await this.prisma.lesson.delete({ where: { id: lessonId } });
+    await this.trail(
+      actor,
+      'lesson.deleted',
+      lesson.unit.course,
+      { targetType: 'Lesson', targetId: lessonId },
+      { unitTitle: lesson.unit.title, lessonTitle: lesson.title },
+      ip,
+    );
     return this.touchAndGet(actor, lesson.unit.courseId);
   }
 
-  async reorderLessons(actor: RequestUser, unitId: string, ids: string[]): Promise<ManagedCourse> {
+  async reorderLessons(actor: RequestUser, unitId: string, ids: string[], ip?: string): Promise<ManagedCourse> {
     const unit = await this.ownUnit(actor, unitId);
     const current = await this.prisma.lesson.findMany({ where: { unitId }, select: { id: true } });
     assertSameSet(current.map((l) => l.id), ids);
     await this.prisma.$transaction(
       ids.map((id, i) => this.prisma.lesson.update({ where: { id }, data: { position: i + 1 } })),
     );
+    await this.trail(actor, 'lesson.reordered', unit.course, { targetType: 'Unit', targetId: unitId }, { unitTitle: unit.title }, ip);
     return this.touchAndGet(actor, unit.courseId);
   }
 
@@ -263,19 +342,23 @@ export class CoursesService {
     return teacherId === actor.id || isAdminRole(actor.role);
   }
 
-  /** Content edits are owner-only. Routes are @Roles('TEACHER'), so foreign courses just 404. */
-  private async ownCourse(actor: RequestUser, courseId: string) {
-    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { teacherId: true } });
-    if (!course || course.teacherId !== actor.id) throw notFound();
+  /** The owning teacher and admins may change content. Anyone else gets a 404. */
+  private canEdit(actor: RequestUser, teacherId: string) {
+    return teacherId === actor.id || isAdminRole(actor.role);
+  }
+
+  private async ownCourse(actor: RequestUser, courseId: string): Promise<CourseRef> {
+    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: courseRefSelect });
+    if (!course || !this.canEdit(actor, course.teacherId)) throw notFound();
     return course;
   }
 
   private async ownUnit(actor: RequestUser, unitId: string) {
     const unit = await this.prisma.unit.findUnique({
       where: { id: unitId },
-      select: { id: true, courseId: true, course: { select: { teacherId: true } } },
+      select: { id: true, title: true, courseId: true, course: { select: courseRefSelect } },
     });
-    if (!unit || unit.course.teacherId !== actor.id) {
+    if (!unit || !this.canEdit(actor, unit.course.teacherId)) {
       throw new NotFoundException({ code: 'UNIT_NOT_FOUND', message: 'Unit not found' });
     }
     return unit;
@@ -286,14 +369,55 @@ export class CoursesService {
       where: { id: lessonId },
       select: {
         id: true,
+        title: true,
         youtubeVideoId: true,
-        unit: { select: { courseId: true, course: { select: { teacherId: true } } } },
+        unit: { select: { title: true, courseId: true, course: { select: courseRefSelect } } },
       },
     });
-    if (!lesson || lesson.unit.course.teacherId !== actor.id) {
+    if (!lesson || !this.canEdit(actor, lesson.unit.course.teacherId)) {
       throw new NotFoundException({ code: 'LESSON_NOT_FOUND', message: 'Lesson not found' });
     }
     return lesson;
+  }
+
+  /** A course can belong to an active teacher or admin account. */
+  private async assertTeacher(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, role: true, isActive: true },
+    });
+    if (!user || !user.isActive || (user.role !== 'TEACHER' && user.role !== 'ADMIN')) {
+      throw new BadRequestException({ code: 'INVALID_TEACHER', message: 'Choose an active teacher account.' });
+    }
+    return user;
+  }
+
+  /**
+   * Writes a course change to the audit log. Saves the actor's role at the time and the course
+   * it belongs to, so the trail still reads correctly if a role or title changes later.
+   */
+  private async trail(
+    actor: RequestUser,
+    action: string,
+    course: CourseRef,
+    target: { targetType: string; targetId: string },
+    details: Details,
+    ip?: string,
+  ) {
+    const actingForTeacher = course.teacherId !== actor.id;
+    await this.audit.log({
+      action,
+      actorId: actor.id,
+      ...target,
+      metadata: {
+        actorRole: actor.role,
+        courseId: course.id,
+        courseTitle: course.title,
+        ...(actingForTeacher ? { teacherId: course.teacherId } : {}),
+        ...details,
+      },
+      ip,
+    });
   }
 
   /** Content changed → bump the course's updatedAt, then return the fresh tree. */
@@ -330,14 +454,20 @@ function toSummary(c: SummaryRow): CourseSummary {
     teacher: c.teacher,
     unitCount: c.units.length,
     lessonCount: c.units.reduce((n, u) => n + u._count.lessons, 0),
+    enrolledCount: c._count.enrollments,
   };
 }
 
-function toManaged(c: ManagedRow, actor: RequestUser): ManagedCourse {
+function toManaged(c: ManagedRow, actor: RequestUser, enrolledCount: number): ManagedCourse {
   return {
-    ...toSummary({ ...c, units: c.units.map((u) => ({ _count: { lessons: u.lessons.length } })) }),
+    ...toSummary({
+      ...c,
+      units: c.units.map((u) => ({ _count: { lessons: u.lessons.length } })),
+      _count: { enrollments: enrolledCount },
+    }),
     hasStudents: c._count.enrollments + c._count.payments > 0,
-    canEdit: c.teacherId === actor.id,
+    canEdit: c.teacherId === actor.id || isAdminRole(actor.role),
+    canChangeTeacher: isAdminRole(actor.role),
     units: c.units.map((u) => ({
       id: u.id,
       title: u.title,
