@@ -12,6 +12,10 @@
         "dist/**",
         ".next/**",
         "!.next/cache/**"
+      ],
+      "env": [
+        "API_PROXY_TARGET",
+        "NEXT_PUBLIC_API_URL"
       ]
     },
     "dev": {
