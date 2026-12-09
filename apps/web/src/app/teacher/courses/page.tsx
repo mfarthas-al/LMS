@@ -8,12 +8,12 @@ export default function Page() {
   return (
     <>
       <PageHeader
-        title="My courses"
-        description="Create courses, add units and lessons, then publish."
+        title="My subjects"
+        description="Create subjects, add units and lessons, then publish."
         actions={
           <Link href="/teacher/courses/new" className={buttonClass('primary')}>
             <Plus className="h-4 w-4" aria-hidden />
-            New course
+            New subject
           </Link>
         }
       />

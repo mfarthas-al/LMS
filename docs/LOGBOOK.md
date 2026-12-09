@@ -9,6 +9,49 @@ changed or deployed.
 
 ---
 
+## 2026-12-10 — Features document (PDF)
+
+- `docs/LMS-features.pdf`: a 7-page, non-technical list of everything the platform does, for the
+  proposal. It covers who uses it, features by role, protection, every validation rule, all 54
+  server functions grouped as features, what is only partly done (screens not yet connected to the
+  server), and open decisions.
+
+## 2026-12-10 — "Course" becomes "Subject", with an automatic name
+
+On branch `feat/auto-numbering`, **not released yet**.
+
+- The website now says **"Subject"** instead of "Course" everywhere students, teachers and admins
+  read it: "New subject", "My subjects", "Browse subjects", "Units" (was "Course content"), help
+  text and error messages. Inside the code and database it is still called "Course".
+- **No more title box.** The subject form asks for Level (and stream), Exam year, Subject and Medium,
+  all now required, and builds the name itself, e.g. **"ICT · O/L 2027 · Sinhala"**. A live preview
+  shows the name before saving. Editing any of the four updates the name.
+- Changing the exam year (2027 → 2028) only changes the name; units, lessons, videos, prices and
+  students stay as they are.
+- Database migration `20261210130000_subject_names` rebuilds the names of existing courses that have
+  all four fields. Courses missing one keep their old name until they are edited.
+- Demo data: exam years are now plain years (2026, 2027, 2028).
+- 2 new tests (name building).
+- Parked for later: per-batch "Duplicate subject" for overlapping years.
+
+## 2026-12-10 — Automatic unit and lesson numbers
+
+On branch `feat/auto-numbering`, **not released yet**.
+
+- Units and lessons are **numbered automatically** from their order: "Unit 1", "Unit 2"…, and
+  lessons as "1.1", "1.2"… Moving something renumbers everything straight away.
+- Teachers **can't type numbers** into titles. "Unit 1 — Algebra", "Lesson 3: Limits", "Chapter 2 …"
+  or "2. Graphs" are refused with "Leave out the number — they are numbered automatically".
+  Ordinary titles such as "Unit circle", "1st law of motion" or "2.5 Kinematics" are fine.
+- Course editor: a **"Move to"** picker on every unit and lesson jumps straight to any place
+  (e.g. lesson 1 → 4). The up/down arrows stay too.
+- Numbers shown on the course page, the lesson player outline, checkout, "My payments" and admin
+  payments (e.g. "Unit 2 · Data Representation").
+- Deleting a unit or lesson closes the gap (1, 2, 3 stays 1, 2, 3).
+- Database migration `20261210120000_renumber_positions` tidies existing positions to 1, 2, 3…
+  (the demo data started at 0). It changes no titles.
+- 3 new tests (typed numbers, renumbering after a delete).
+
 ## 2026-12-10 — Sell units one by one (client change)
 
 **Released 2026-12-10** (merge `e377c3e`, plus fix `3c69b80`). Render applied the database change by

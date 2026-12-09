@@ -67,14 +67,14 @@ export default function Page() {
         title="My students"
         description={
           data
-            ? `${data.total.toLocaleString()} student${data.total === 1 ? '' : 's'} ${filtered ? 'match' : 'are studying'} your courses.`
-            : 'Students enrolled in your courses.'
+            ? `${data.total.toLocaleString()} student${data.total === 1 ? '' : 's'} ${filtered ? 'match' : 'are studying'} your subjects.`
+            : 'Students enrolled in your subjects.'
         }
       />
       <Toolbar>
         <SearchInput value={search} onChange={setSearch} placeholder="Search by name or email" />
         <Select
-          label="Course"
+          label="Subject"
           className="sm:w-72 [&_label]:sr-only"
           value={courseId}
           onChange={(e) => {
@@ -82,7 +82,7 @@ export default function Page() {
             setPage(1);
           }}
         >
-          <option value="">All my courses</option>
+          <option value="">All my subjects</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.title}
@@ -108,7 +108,7 @@ export default function Page() {
           <EmptyState
             icon={GraduationCap}
             title="No students yet"
-            description="Students appear here once they enroll in one of your published courses."
+            description="Students appear here once they enroll in one of your published subjects."
           />
         ))}
 
@@ -118,7 +118,7 @@ export default function Page() {
             <thead className={tableHeadClass}>
               <tr>
                 <th>Student</th>
-                <th className="hidden md:table-cell">Courses</th>
+                <th className="hidden md:table-cell">Subjects</th>
                 <th className="hidden sm:table-cell">Joined</th>
               </tr>
             </thead>

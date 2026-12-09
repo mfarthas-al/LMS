@@ -20,16 +20,16 @@ export default function Page() {
   return (
     <>
       <PageHeader
-        title="My courses"
+        title="My subjects"
         description={
           courses && courses.length > 0
-            ? `You have full access to ${courses.length} course${courses.length === 1 ? '' : 's'}.`
-            : 'Courses you’re enrolled in appear here.'
+            ? `You have full access to ${courses.length} subject${courses.length === 1 ? '' : 's'}.`
+            : 'Subjects you’re enrolled in appear here.'
         }
         actions={
           <Link href="/student/courses" className={buttonClass('secondary')}>
             <Compass className="h-4 w-4" aria-hidden />
-            Browse courses
+            Browse subjects
           </Link>
         }
       />
@@ -39,11 +39,11 @@ export default function Page() {
         {courses?.length === 0 && (
           <EmptyState
             icon={BookOpen}
-            title="You haven’t enrolled in a course yet"
+            title="You haven’t enrolled in a subject yet"
             description="Find a class, watch a free preview lesson, and enroll when you’re ready."
             action={
               <Link href="/student/courses" className={buttonClass('primary')}>
-                Browse courses
+                Browse subjects
               </Link>
             }
           />

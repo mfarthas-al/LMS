@@ -30,7 +30,7 @@ const backLink = (
     className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
   >
     <ArrowLeft className="h-4 w-4" aria-hidden />
-    Browse courses
+    Browse subjects
   </Link>
 );
 
@@ -139,7 +139,7 @@ export default function Page() {
         <section className="min-w-0">
           <div className="mb-4 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold">Course content</h2>
+              <h2 className="text-base font-semibold">Units</h2>
               <p className="mt-0.5 text-sm text-slate-500">
                 {course.units.length} unit{course.units.length === 1 ? '' : 's'} · {lessonCount} lesson
                 {lessonCount === 1 ? '' : 's'}
@@ -150,8 +150,8 @@ export default function Page() {
             {course.units.map((u, ui) => (
               <li key={u.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
                 <div className="flex items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-5 py-3.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
-                    {ui + 1}
+                  <span className="flex h-7 shrink-0 items-center justify-center rounded-lg bg-white px-2 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+                    Unit {ui + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{u.title}</p>
@@ -167,12 +167,15 @@ export default function Page() {
                   </p>
                 )}
                 <ul className="divide-y divide-slate-200/60">
-                  {u.lessons.map((l) => {
+                  {u.lessons.map((l, li) => {
                     const owned = enrolled || u.viewer.status === 'owned';
                     const open = l.hasVideo && (owned || l.isFreePreview);
                     const state = !l.hasVideo ? 'soon' : open ? (l.isFreePreview && !owned ? 'preview' : 'open') : 'locked';
                     const row = (
                       <>
+                        <span className="w-7 shrink-0 text-xs font-semibold tabular-nums text-slate-400">
+                          {ui + 1}.{li + 1}
+                        </span>
                         <LessonIcon state={state} />
                         <span
                           className={cn(
@@ -222,7 +225,7 @@ export default function Page() {
                 <h2 className="text-base font-semibold">Ratings &amp; reviews</h2>
                 <p className="mt-1 text-sm text-slate-500">
                   {enrolled
-                    ? 'Reviews from students will appear here. You’ll be able to rate this course soon.'
+                    ? 'Reviews from students will appear here. You’ll be able to rate this subject soon.'
                     : 'Reviews from enrolled students will appear here.'}
                 </p>
                 {enrolled && (
@@ -246,7 +249,7 @@ export default function Page() {
             ) : free ? (
               <>
                 <p className="text-3xl font-semibold tracking-tight">Free</p>
-                <p className="mt-1 text-sm text-slate-500">Free course · enroll instantly</p>
+                <p className="mt-1 text-sm text-slate-500">Free subject · enroll instantly</p>
               </>
             ) : (
               <>

@@ -8,6 +8,7 @@ import {
 import type { Prisma } from '@prisma/client';
 import {
   bundlePriceCents,
+  subjectName,
   isAdminRole,
   type CourseCreateInput,
   type CourseListQuery,
@@ -47,7 +48,7 @@ const managedInclude = {
 type SummaryRow = Prisma.CourseGetPayload<{ include: typeof summaryInclude }>;
 type ManagedRow = Prisma.CourseGetPayload<{ include: typeof managedInclude }>;
 
-const notFound = () => new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
+const notFound = () => new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Subject not found' });
 
 /** The course a change belongs to, for the activity trail. */
 type CourseRef = { id: string; title: string; teacherId: string };
@@ -113,19 +114,19 @@ export class CoursesService {
     let teacherId = actor.id;
     if (isAdminRole(actor.role)) {
       if (!input.teacherId) {
-        throw new BadRequestException({ code: 'TEACHER_REQUIRED', message: 'Choose the teacher this course belongs to.' });
+        throw new BadRequestException({ code: 'TEACHER_REQUIRED', message: 'Choose the teacher this subject belongs to.' });
       }
       teacherId = (await this.assertTeacher(input.teacherId)).id;
     }
     const course = await this.prisma.course.create({
       data: {
         teacherId,
-        title: input.title,
+        title: subjectName(input),
         description: input.description ?? null,
-        grade: input.grade ?? null,
-        subject: input.subject ?? null,
-        medium: input.medium ?? null,
-        level: input.level ?? null,
+        grade: input.grade,
+        subject: input.subject,
+        medium: input.medium,
+        level: input.level,
         stream: input.level === 'AL' ? (input.stream ?? null) : null,
         priceCents: 0, // set from the unit prices as units are added
         discountPercent: input.discountPercent,
@@ -141,7 +142,7 @@ export class CoursesService {
 
     if (teacherId !== undefined && teacherId !== course.teacherId) {
       if (!isAdminRole(actor.role)) {
-        throw new ForbiddenException({ code: 'NOT_ADMIN', message: 'Only an admin can change the course teacher.' });
+        throw new ForbiddenException({ code: 'NOT_ADMIN', message: 'Only an admin can change the subject teacher.' });
       }
       const [from, to] = await Promise.all([
         this.prisma.user.findUnique({ where: { id: course.teacherId }, select: { name: true } }),
@@ -168,7 +169,24 @@ export class CoursesService {
     }
     const changed = Object.keys(fields).filter((k) => fields[k as keyof typeof fields] !== undefined);
     if (changed.length > 0) {
-      const updated = await this.prisma.course.update({ where: { id: courseId }, data: fields, select: courseRefSelect });
+      // The name follows subject, level, exam year and medium.
+      let title: string | undefined;
+      if (['subject', 'level', 'grade', 'medium'].some((k) => changed.includes(k))) {
+        const cur = await this.prisma.course.findUnique({
+          where: { id: courseId },
+          select: { subject: true, level: true, grade: true, medium: true },
+        });
+        const subject = fields.subject ?? cur?.subject;
+        const level = (fields.level ?? cur?.level) as Level | null | undefined;
+        const grade = fields.grade ?? cur?.grade;
+        const medium = (fields.medium ?? cur?.medium) as Medium | null | undefined;
+        if (subject && level && grade && medium) title = subjectName({ subject, level, grade, medium });
+      }
+      const updated = await this.prisma.course.update({
+        where: { id: courseId },
+        data: { ...fields, ...(title ? { title } : {}) },
+        select: courseRefSelect,
+      });
       if (fields.discountPercent !== undefined) await this.syncPrice(courseId);
       await this.trail(actor, 'course.updated', updated, { targetType: 'Course', targetId: courseId }, { fields: changed.join(', ') }, ip);
     }
@@ -217,7 +235,7 @@ export class CoursesService {
     if (enrollments + payments > 0) {
       throw new ConflictException({
         code: 'COURSE_HAS_STUDENTS',
-        message: 'Students have paid for this course, so it can’t be deleted. Unpublish it instead.',
+        message: 'Students have paid for this subject, so it can’t be deleted. Unpublish it instead.',
       });
     }
     await this.prisma.course.delete({ where: { id: courseId } });
@@ -281,6 +299,7 @@ export class CoursesService {
       throw new ConflictException({ code: 'UNIT_HAS_STUDENTS', message: 'Students have paid for this unit.' });
     }
     await this.prisma.unit.delete({ where: { id: unitId } }); // lessons cascade
+    await this.renumber('unit', unit.courseId);
     await this.syncPrice(unit.courseId);
     await this.trail(actor, 'unit.deleted', unit.course, { targetType: 'Unit', targetId: unitId }, { unitTitle: unit.title }, ip);
     return this.touchAndGet(actor, unit.courseId);
@@ -352,6 +371,7 @@ export class CoursesService {
   async removeLesson(actor: RequestUser, lessonId: string, ip?: string): Promise<ManagedCourse> {
     const lesson = await this.ownLesson(actor, lessonId);
     await this.prisma.lesson.delete({ where: { id: lessonId } });
+    await this.renumber('lesson', lesson.unit.id);
     await this.trail(
       actor,
       'lesson.deleted',
@@ -409,7 +429,7 @@ export class CoursesService {
         id: true,
         title: true,
         youtubeVideoId: true,
-        unit: { select: { title: true, courseId: true, course: { select: courseRefSelect } } },
+        unit: { select: { id: true, title: true, courseId: true, course: { select: courseRefSelect } } },
       },
     });
     if (!lesson || !this.canEdit(actor, lesson.unit.course.teacherId)) {
@@ -456,6 +476,26 @@ export class CoursesService {
       },
       ip,
     });
+  }
+
+  /**
+   * Unit and lesson numbers are their positions, so keep them 1, 2, 3... after a delete.
+   * (Adding appends at max + 1; reordering writes 1..n.)
+   */
+  private async renumber(kind: 'unit' | 'lesson', parentId: string) {
+    const rows =
+      kind === 'unit'
+        ? await this.prisma.unit.findMany({ where: { courseId: parentId }, orderBy: { position: 'asc' }, select: { id: true, position: true } })
+        : await this.prisma.lesson.findMany({ where: { unitId: parentId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
+    const changes = rows.map((r, i) => ({ id: r.id, position: i + 1, old: r.position })).filter((r) => r.position !== r.old);
+    if (changes.length === 0) return;
+    await this.prisma.$transaction(
+      changes.map((c) =>
+        kind === 'unit'
+          ? this.prisma.unit.update({ where: { id: c.id }, data: { position: c.position } })
+          : this.prisma.lesson.update({ where: { id: c.id }, data: { position: c.position } }),
+      ),
+    );
   }
 
   /** Course price = all its units together, minus the "buy all" discount. Call after any price change. */

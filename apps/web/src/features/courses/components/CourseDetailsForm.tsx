@@ -11,6 +11,7 @@ import {
   LEVELS,
   STREAM_LABEL,
   STREAMS,
+  subjectName,
   type Level,
   type Stream,
 } from '@lms/shared';
@@ -27,8 +28,9 @@ export function toCents(value: string): number {
 export type TeacherOption = { id: string; name: string; role: string };
 
 /**
- * The subject package: title, level, stream, year, subject, medium and the "buy all units" discount.
- * Prices live on the units. Used for "New course" and "Edit details".
+ * A subject: level, stream, exam year, subject, medium and the "buy all units" discount.
+ * There is no title box: the name is built from those fields. Prices live on the units.
+ * Used for "New subject" and "Edit details".
  * Pass `teachers` (admins) to also choose which teacher the course belongs to.
  */
 export function CourseDetailsForm({
@@ -45,7 +47,6 @@ export function CourseDetailsForm({
   teachers?: TeacherOption[] | null;
 }) {
   const [teacherId, setTeacherId] = useState(initial?.teacher.id ?? '');
-  const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [grade, setGrade] = useState(initial?.grade ?? '');
   const [subject, setSubject] = useState(initial?.subject ?? '');
@@ -61,17 +62,16 @@ export function CourseDetailsForm({
     e.preventDefault();
     setFormError('');
     const { data, errors } = validate(courseCreateSchema, {
-      title,
       description,
       grade,
       subject,
-      medium: medium || null,
-      level: level || null,
+      medium: medium || undefined,
+      level: level || undefined,
       stream: level === 'AL' ? stream || null : null,
       discountPercent: discount.trim() === '' ? Number.NaN : Number(discount.trim()),
       ...(teachers ? { teacherId: teacherId || undefined } : {}),
     });
-    if (teachers && !teacherId) errors.teacherId = 'Choose the teacher this course belongs to';
+    if (teachers && !teacherId) errors.teacherId = 'Choose the teacher this subject belongs to';
     setErrors(errors);
     if (!data || errors.teacherId) return;
     setLoading(true);
@@ -113,30 +113,21 @@ export function CourseDetailsForm({
           {errors.teacherId ? (
             <p className="text-sm text-red-600">{errors.teacherId}</p>
           ) : (
-            <p className="text-sm text-slate-500">The course appears under this teacher’s name. You can change it later.</p>
+            <p className="text-sm text-slate-500">The subject appears under this teacher’s name. You can change it later.</p>
           )}
         </div>
       )}
-      <Field
-        label="Course title"
-        hint="The subject package students see, e.g. the subject, year and medium. You sell its units one by one."
-        placeholder="e.g. O/L ICT — 2027 (Sinhala)"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        error={errors.title}
-        required
-      />
       <TextArea
         label="Description"
-        hint="What students will learn, who it's for, class schedule."
+        hint="What students will learn in this subject, who it's for, class schedule."
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         error={errors.description}
         rows={4}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select label="Level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')}>
-          <option value="">Not set</option>
+        <Select label="Level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')} aria-invalid={!!errors.level}>
+          <option value="">Choose…</option>
           {LEVELS.map((l) => (
             <option key={l} value={l}>
               {LEVEL_LABEL[l]}
@@ -159,22 +150,35 @@ export function CourseDetailsForm({
           value={grade}
           onChange={(e) => setGrade(e.target.value)}
           error={errors.grade}
+          required
         />
         <Field
           label="Subject"
-          placeholder="e.g. Physics"
+          placeholder="e.g. ICT"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           error={errors.subject}
+          required
         />
-        <Select label="Medium" value={medium} onChange={(e) => setMedium(e.target.value as Medium | '')}>
-          <option value="">Not set</option>
+        <Select label="Medium" value={medium} onChange={(e) => setMedium(e.target.value as Medium | '')} aria-invalid={!!errors.medium}>
+          <option value="">Choose…</option>
           {MEDIUMS.map((m) => (
             <option key={m} value={m}>
               {MEDIUM_LABEL[m]}
             </option>
           ))}
         </Select>
+      </div>
+      {(errors.level || errors.medium) && (
+        <p className="text-sm text-red-600">{[errors.level, errors.medium].filter(Boolean).join(' · ')}</p>
+      )}
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Students will see this name</p>
+        <p className="mt-0.5 text-[15px] font-semibold text-slate-900">
+          {subject.trim() && level && grade.trim() && medium
+            ? subjectName({ subject, level, grade, medium })
+            : 'Fill in level, exam year, subject and medium'}
+        </p>
       </div>
       <Field
         label="“Buy all units” discount (%)"

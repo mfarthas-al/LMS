@@ -53,6 +53,8 @@ export interface CatalogCourseDetail extends CatalogCourse {
   units: {
     id: string;
     title: string;
+    /** 1, 2, 3... in course order. */
+    number: number;
     priceCents: number;
     viewer: ViewerUnitState;
     lessons: { id: string; title: string; isFreePreview: boolean; hasVideo: boolean }[];
@@ -82,7 +84,7 @@ export interface StudentPayment {
   rejectReason: string | null;
   course: { id: string; title: string };
   /** The unit bought, or null when the payment was for all units. */
-  unit: { id: string; title: string } | null;
+  unit: { id: string; title: string; number: number } | null;
 }
 
 export interface AdminPaymentRow extends StudentPayment {

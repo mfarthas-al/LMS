@@ -78,7 +78,8 @@ export function LessonForm({
       <Alert>{formError}</Alert>
       <Field
         label="Lesson title"
-        placeholder="e.g. Lesson 1 — Introduction to limits"
+        placeholder="e.g. Introduction to limits"
+        hint="No need to type “Lesson 1” — lessons are numbered automatically."
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         error={errors.title}

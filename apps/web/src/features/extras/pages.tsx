@@ -131,18 +131,18 @@ export function SavedPage() {
 
   return (
     <>
-      <PageHeader title="Saved" description="Courses you’ve saved for later. Tap the heart on any course to save it." />
+      <PageHeader title="Saved" description="Subjects you’ve saved for later. Tap the heart on any subject to save it." />
       <div className="space-y-6">
         <Alert>{error}</Alert>
         {!items && !error && <CardGridSkeleton count={3} />}
         {items?.length === 0 && (
           <EmptyState
             icon={Heart}
-            title="No saved courses yet"
-            description="Tap the heart on a course to keep it here."
+            title="No saved subjects yet"
+            description="Tap the heart on a subject to keep it here."
             action={
               <Link href="/student/courses" className={buttonClass('primary')}>
-                Explore courses
+                Explore subjects
               </Link>
             }
           />
@@ -214,8 +214,8 @@ export function InvitePage() {
 /* ───────────── Help center ───────────── */
 
 const FAQ_STUDENT = [
-  { q: 'How do I buy a course?', a: 'Open the course, choose “Enroll — pay by bank slip”, deposit or transfer the fee to the account shown, then upload a photo of your slip. An admin checks it and unlocks the course, usually within a day.' },
-  { q: 'My slip was rejected. What now?', a: 'The reason is shown on your Payments page. Fix the issue (for example the amount or a clearer photo) and upload a new slip from the course page.' },
+  { q: 'How do I buy a subject?', a: 'Open the subject, choose “Buy” on a unit (or “Buy all units” for the discount), deposit or transfer the fee to the account shown, then upload a photo of your slip. An admin checks it and unlocks the subject, usually within a day.' },
+  { q: 'My slip was rejected. What now?', a: 'The reason is shown on your Payments page. Fix the issue (for example the amount or a clearer photo) and upload a new slip from the subject page.' },
   { q: 'Can I download the videos?', a: 'No. Lessons are streamed inside the app only. You can watch them as many times as you like while you have access.' },
   { q: 'Why was I signed out on another device?', a: 'Student accounts can be used on a limited number of devices, and only one can play a video at a time. Signing in on a new device signs out the least recently used one.' },
   { q: 'Can I change the video speed?', a: 'Yes. Use the speed menu in the player (0.75× to 2×). You can also skip 10 seconds back or forward and watch in fullscreen.' },
@@ -223,9 +223,9 @@ const FAQ_STUDENT = [
 ];
 const FAQ_TEACHER = [
   { q: 'How do I add a lesson video?', a: 'Upload the video to YouTube as Unlisted (not Public or Private), copy its link, and paste it into the lesson form. The video is checked and previewed before you save.' },
-  { q: 'Why can’t I publish my course?', a: 'A course needs at least one lesson with a video before students can find it.' },
+  { q: 'Why can’t I publish my subject?', a: 'A subject needs at least one lesson with a video before students can find it.' },
   { q: 'Can students see the YouTube link?', a: 'No. Students watch in a protected player with their name watermarked on the video; the link is never shown.' },
-  { q: 'Can I delete a course?', a: 'Only while no student has paid for it. After that, unpublish it to hide it from the catalogue.' },
+  { q: 'Can I delete a subject?', a: 'Only while no student has paid for it. After that, unpublish it to hide it from the catalogue.' },
 ];
 
 export function HelpPage({ audience }: { audience: 'student' | 'teacher' }) {

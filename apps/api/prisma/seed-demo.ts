@@ -12,7 +12,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import * as argon2 from 'argon2';
-import { passwordSchema } from '@lms/shared';
+import { passwordSchema, subjectName } from '@lms/shared';
 
 const prisma = new PrismaClient();
 
@@ -39,7 +39,7 @@ const COURSES: DemoCourse[] = [
     title: 'Combined Mathematics — Complete A/L Theory',
     description:
       'A structured path through the full A/L Combined Mathematics syllabus: pure mathematics and applied mathematics, with worked past-paper questions in every unit.',
-    grade: 'A/L 2027',
+    grade: '2027',
     subject: 'Combined Mathematics',
     level: 'AL', stream: 'PHYSICAL_SCIENCE',
     medium: 'SINHALA',
@@ -53,7 +53,7 @@ const COURSES: DemoCourse[] = [
   {
     title: 'Physics for A/L — Mechanics and Waves',
     description: 'Concept-first physics lessons with clear diagrams, practical examples and exam technique.',
-    grade: 'A/L 2027',
+    grade: '2027',
     subject: 'Physics',
     level: 'AL', stream: 'PHYSICAL_SCIENCE',
     medium: 'ENGLISH',
@@ -67,7 +67,7 @@ const COURSES: DemoCourse[] = [
   {
     title: 'O/L Science — Chemistry Essentials',
     description: 'Everything you need for the chemistry section of O/L Science, explained step by step.',
-    grade: 'Grade 11',
+    grade: '2027',
     subject: 'Science',
     level: 'OL',
     medium: 'TAMIL',
@@ -80,7 +80,7 @@ const COURSES: DemoCourse[] = [
   {
     title: 'ICT Fundamentals',
     description: 'A free starter course covering computer basics, the internet and safe online habits.',
-    grade: 'Grade 10',
+    grade: '2028',
     subject: 'ICT',
     level: 'OL',
     medium: 'ENGLISH',
@@ -90,7 +90,7 @@ const COURSES: DemoCourse[] = [
   {
     title: 'English Language — O/L Writing Skills',
     description: 'Essay structure, letters and comprehension practice for the O/L English paper.',
-    grade: 'Grade 11',
+    grade: '2027',
     subject: 'English',
     level: 'OL',
     medium: 'ENGLISH',
@@ -103,7 +103,7 @@ const COURSES: DemoCourse[] = [
   {
     title: 'Biology A/L — Cell Biology and Genetics',
     description: 'Detailed biology lessons with diagrams and model answers for structured and essay questions.',
-    grade: 'A/L 2026',
+    grade: '2026',
     subject: 'Biology',
     level: 'AL', stream: 'BIO_SCIENCE',
     medium: 'SINHALA',
@@ -158,7 +158,7 @@ async function main() {
     const course = await prisma.course.create({
       data: {
         teacherId: teacher.id,
-        title: c.title,
+        title: subjectName({ subject: c.subject, level: c.level, grade: c.grade, medium: c.medium }),
         description: c.description,
         grade: c.grade,
         subject: c.subject,
@@ -173,11 +173,11 @@ async function main() {
           create: c.units.map((u, ui) => ({
             title: u.title,
             priceCents: unitPrice,
-            position: ui,
+            position: ui + 1,
             lessons: {
               create: u.lessons.map((title, li) => ({
                 title,
-                position: li,
+                position: li + 1,
                 isFreePreview: ui === 0 && li === 0,
                 youtubeVideoId: DEMO_VIDEO,
                 description: li === 0 ? `Notes for “${title}”: key ideas, definitions and a short summary.` : null,

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 const POINTS = [
-  { icon: PlayCircle, title: 'Video lessons by unit', text: 'Structured courses from experienced Sri Lankan teachers.' },
+  { icon: PlayCircle, title: 'Video lessons by unit', text: 'Structured subjects from experienced Sri Lankan teachers.' },
   { icon: MonitorSmartphone, title: 'Web and Android', text: 'Pick up where you left off on any device.' },
   { icon: ShieldCheck, title: 'Simple, secure payments', text: 'Pay by bank slip and get access once it’s approved.' },
 ];

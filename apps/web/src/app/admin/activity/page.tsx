@@ -58,7 +58,7 @@ export default function Page() {
     <>
       <PageHeader
         title="Activity"
-        description="Who did what on the platform: created or published a course, added a lesson, posted an announcement, approved a payment, and more."
+        description="Who did what on the platform: created or published a subject, added a lesson, posted an announcement, approved a payment, and more."
       />
       <div className="space-y-5">
         <Segmented

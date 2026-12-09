@@ -27,7 +27,7 @@ export default function Page() {
       <div className="space-y-4">
         <Link href="/student/my-courses" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          My courses
+          My subjects
         </Link>
         <Alert>{error}</Alert>
       </div>
@@ -85,10 +85,10 @@ export default function Page() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
                 <Lock className="h-5 w-5" aria-hidden />
               </span>
-              <p className="text-[15px] font-semibold">This lesson is part of the paid course</p>
-              <p className="max-w-sm text-sm text-white/65">Enroll in the course to unlock every lesson.</p>
+              <p className="text-[15px] font-semibold">This lesson is part of the paid subject</p>
+              <p className="max-w-sm text-sm text-white/65">Enroll in the subject to unlock every lesson.</p>
               <Link href={`/student/courses/${course.id}`} className={buttonClass('secondary', 'md', 'mt-2 border-transparent')}>
-                Enroll in this course
+                Enroll in this subject
               </Link>
             </div>
           ) : lesson.hasVideo ? (
@@ -149,7 +149,7 @@ export default function Page() {
       {/* Course outline */}
       <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-8">
         <div className="border-b border-slate-200/70 px-5 py-4">
-          <p className="text-[15px] font-semibold">Course content</p>
+          <p className="text-[15px] font-semibold">Units</p>
           <p className="mt-0.5 text-xs text-slate-500">
             {flat.length} lessons · by {course.teacherName}
           </p>
@@ -161,7 +161,7 @@ export default function Page() {
                 Unit {ui + 1} · {u.title}
               </p>
               <ul className="space-y-0.5">
-                {u.lessons.map((l) => {
+                {u.lessons.map((l, li) => {
                   const current = l.id === lesson.id;
                   const content = (
                     <>
@@ -174,7 +174,10 @@ export default function Page() {
                       >
                         {l.locked ? <Lock className="h-3 w-3" /> : <PlayCircle className="h-3.5 w-3.5" />}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="mr-1.5 tabular-nums opacity-60">{ui + 1}.{li + 1}</span>
+                        {l.title}
+                      </span>
                       {l.isFreePreview && !l.locked && access !== 'enrolled' && <Badge tone="brand">Free</Badge>}
                     </>
                   );

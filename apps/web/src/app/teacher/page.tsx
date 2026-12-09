@@ -41,7 +41,7 @@ export default function Page() {
   const firstName = user?.name.split(' ')[0];
 
   const steps = [
-    { done: (data?.total ?? 0) > 0, label: 'Create a course', text: 'Title, subject, grade and price.' },
+    { done: (data?.total ?? 0) > 0, label: 'Create a subject', text: 'Title, subject, grade and price.' },
     { done: units > 0, label: 'Add units', text: 'Group lessons into chapters.' },
     { done: lessons > 0, label: 'Add lessons', text: 'Paste an Unlisted YouTube link for each.' },
     { done: (data?.published ?? 0) > 0, label: 'Publish', text: 'Students can find and enroll.' },
@@ -54,12 +54,12 @@ export default function Page() {
         className="mb-8"
         eyebrow="Teacher"
         title={<>Hello {firstName}! <span aria-hidden>👋</span></>}
-        subtitle="Build your courses, add lessons and publish them for your students."
+        subtitle="Build your subjects, add lessons and publish them for your students."
         actions={
           <>
             <Link href="/teacher/courses/new" className={heroButton.primary}>
               <Plus className="h-4 w-4" aria-hidden />
-              New course
+              New subject
             </Link>
             <Link href="/teacher/students" className={heroButton.secondary}>
               <GraduationCap className="h-4 w-4" aria-hidden />
@@ -79,9 +79,9 @@ export default function Page() {
               label="Students"
               value={students.students.toLocaleString()}
               icon={GraduationCap}
-              hint={`${students.enrollments.toLocaleString()} course enrollment${students.enrollments === 1 ? '' : 's'}`}
+              hint={`${students.enrollments.toLocaleString()} subject enrollment${students.enrollments === 1 ? '' : 's'}`}
             />
-            <StatCard label="Courses" value={data.total} icon={BookOpen} tone="amber" hint={`${data.drafts} in draft`} />
+            <StatCard label="Subjects" value={data.total} icon={BookOpen} tone="amber" hint={`${data.drafts} in draft`} />
             <StatCard label="Published" value={data.published} icon={Send} tone="green" hint="Visible to students" />
             <StatCard label="Lessons" value={lessons} icon={PlayCircle} tone="slate" hint={`Across ${units} unit${units === 1 ? '' : 's'}`} />
           </>
@@ -94,8 +94,8 @@ export default function Page() {
         {/* Recent courses */}
         <section className="min-w-0">
           <SectionHeader
-            title="Your courses"
-            description="Open a course to edit units, lessons and publishing."
+            title="Your subjects"
+            description="Open a subject to edit units, lessons and publishing."
             actions={
               data && data.total > 0 ? (
                 <Link href="/teacher/courses" className={buttonClass('ghost', 'sm')}>
@@ -115,11 +115,11 @@ export default function Page() {
           {data && recent.length === 0 && (
             <EmptyState
               icon={FolderPlus}
-              title="No courses yet"
-              description="Create your first course to start adding units and lessons."
+              title="No subjects yet"
+              description="Create your first subject to start adding units and lessons."
               action={
                 <Link href="/teacher/courses/new" className={buttonClass('primary')}>
-                  Create a course
+                  Create a subject
                 </Link>
               }
             />

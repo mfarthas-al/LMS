@@ -22,7 +22,7 @@ export function CourseTable({
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-xs font-medium text-slate-500 [&_th]:px-3 [&_th]:pb-3 [&_th]:font-medium">
-            <th className="!pl-0">Course name</th>
+            <th className="!pl-0">Subject name</th>
             <th className="hidden md:table-cell">Lessons</th>
             <th className="hidden xl:table-cell">Duration</th>
             <th className="hidden sm:table-cell">Price</th>
@@ -78,7 +78,7 @@ export function CourseTable({
               </td>
               <td className="!pr-0 text-right">
                 <Link href={hrefFor(c)} className={buttonClass('primary', 'sm', 'px-4')}>
-                  {actionFor?.(c) ?? 'View course'}
+                  {actionFor?.(c) ?? 'View subject'}
                 </Link>
               </td>
             </tr>

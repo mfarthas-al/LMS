@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import type { Role } from '@lms/shared';
+import { subjectName, type Role } from '@lms/shared';
 import type { RequestUser } from '../../common/types/request-user';
 import type { PrismaService } from '../../database/prisma.service';
 import type { AuditEntry, AuditService } from '../audit/audit.service';
@@ -12,6 +12,7 @@ const otherTeacher = actor('teacher-2', 'TEACHER');
 const admin = actor('admin-1', 'ADMIN');
 
 const COURSE = { id: 'c1', title: 'Combined Maths', teacherId: 'teacher-1' };
+const SUBJECT = { subject: 'ICT', level: 'OL', grade: '2027', medium: 'SINHALA' } as const;
 const UNIT = { id: 'u1', title: 'Unit 1', priceCents: 100000, courseId: 'c1', course: COURSE };
 
 /** Just enough Prisma for the paths under test. */
@@ -72,26 +73,26 @@ describe('CoursesService — admin access and activity trail', () => {
 
   it('requires admins to choose the teacher when creating a course', async () => {
     const { service } = setup();
-    await expect(service.create(admin, { title: 'New', discountPercent: 0 })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.create(admin, { ...SUBJECT, discountPercent: 0 })).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('creates an admin’s course under the chosen teacher', async () => {
     const { service, prisma, logs } = setup();
-    await service.create(admin, { title: 'New', discountPercent: 0, teacherId: 'teacher-2' });
+    await service.create(admin, { ...SUBJECT, discountPercent: 0, teacherId: 'teacher-2' });
     expect(prisma.course.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ teacherId: 'teacher-2' }) }));
     expect(logs[0]).toMatchObject({ action: 'course.created', actorId: 'admin-1', metadata: { actorRole: 'ADMIN', teacherId: 'teacher-2' } });
   });
 
   it('rejects a student account as a course teacher', async () => {
     const { service } = setup();
-    await expect(service.create(admin, { title: 'New', discountPercent: 0, teacherId: 'student-1' })).rejects.toBeInstanceOf(
+    await expect(service.create(admin, { ...SUBJECT, discountPercent: 0, teacherId: 'student-1' })).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
   it('ignores teacherId from a teacher: they always own what they create', async () => {
     const { service, prisma } = setup();
-    await service.create(teacher, { title: 'Mine', discountPercent: 0, teacherId: 'teacher-2' });
+    await service.create(teacher, { ...SUBJECT, discountPercent: 0, teacherId: 'teacher-2' });
     expect(prisma.course.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ teacherId: 'teacher-1' }) }));
   });
 
@@ -127,5 +128,19 @@ describe('CoursesService — unit prices', () => {
     const { service, prisma } = setup();
     await service.updateUnit(teacher, 'u1', { title: 'Unit 1 — Algebra' });
     expect(prisma.course.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+});
+
+describe('CoursesService — subject name', () => {
+  it('builds the name from subject, level, exam year and medium', async () => {
+    const { service, prisma } = setup();
+    await service.create(teacher, { ...SUBJECT, discountPercent: 0 });
+    expect(prisma.course.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ title: 'ICT · O/L 2027 · Sinhala' }) }),
+    );
+  });
+
+  it('does not repeat a level typed into the exam year', () => {
+    expect(subjectName({ subject: 'Physics', level: 'AL', grade: 'A/L 2027', medium: 'ENGLISH' })).toBe('Physics · A/L 2027 · English');
   });
 });

@@ -70,7 +70,7 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
     <div>
       <Toolbar>
         <SearchInput
-          label="Search courses"
+          label="Search subjects"
           value={search}
           onChange={setSearch}
           placeholder={showTeacher ? 'Title, subject, grade or teacher' : 'Title, subject or grade'}
@@ -97,20 +97,20 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
 
         {data && data.items.length === 0 &&
           (filtered ? (
-            <EmptyState icon={SearchX} title="No courses match" description="Try a different search or status filter." />
+            <EmptyState icon={SearchX} title="No subjects match" description="Try a different search or status filter." />
           ) : (
             <EmptyState
               icon={FolderPlus}
-              title={showTeacher ? 'No courses yet' : 'You haven’t created a course yet'}
+              title={showTeacher ? 'No subjects yet' : 'You haven’t created a subject yet'}
               description={
                 showTeacher
-                  ? 'Courses appear here once teachers create them.'
-                  : 'Create a course, add units and lessons, then publish it for students.'
+                  ? 'Subjects appear here once teachers create them.'
+                  : 'Create a subject, add units and lessons, then publish it for students.'
               }
               action={
                 !showTeacher && (
                   <Link href={`${basePath}/new`} className={buttonClass('primary')}>
-                    Create your first course
+                    Create your first subject
                   </Link>
                 )
               }
@@ -141,7 +141,7 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
                   </div>
                   <div className="flex flex-1 flex-col p-5">
                     <p className="mb-1.5 truncate text-xs font-medium uppercase tracking-[0.06em] text-slate-500">
-                      {[c.grade, c.subject, c.medium && MEDIUM_LABEL[c.medium]].filter(Boolean).join(' · ') || 'Course'}
+                      {[c.grade, c.subject, c.medium && MEDIUM_LABEL[c.medium]].filter(Boolean).join(' · ') || 'Subject'}
                     </p>
                     <h3 className="line-clamp-2 font-semibold leading-snug text-slate-900 transition group-hover:text-brand-700">
                       {c.title}
@@ -181,7 +181,7 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
           </ul>
         )}
 
-        {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="courses" />}
+        {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="subjects" />}
       </div>
     </div>
   );
