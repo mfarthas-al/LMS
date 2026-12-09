@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LEVELS, STREAMS } from '../constants/courses';
 import { ROLES, SELF_REGISTER_ROLES } from '../constants/roles';
 
 export const passwordSchema = z
@@ -17,8 +18,18 @@ export const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   role: z.enum(SELF_REGISTER_ROLES).default('STUDENT'),
+  /** Students: O/L or A/L, and the A/L stream. Used to show the right courses first. */
+  level: z.enum(LEVELS).optional(),
+  stream: z.enum(STREAMS).optional(),
   /** Optional label shown in "Signed-in devices", e.g. "Pixel 7" (sent by the mobile app). */
   deviceName: z.string().trim().max(100).optional(),
+}).superRefine((v, ctx) => {
+  if (v.role === 'STUDENT' && v.level === 'AL' && !v.stream) {
+    ctx.addIssue({ code: 'custom', path: ['stream'], message: 'Choose your A/L stream' });
+  }
+  if (v.stream && (v.role !== 'STUDENT' || v.level !== 'AL')) {
+    ctx.addIssue({ code: 'custom', path: ['stream'], message: 'Only A/L students choose a stream' });
+  }
 });
 
 export const loginSchema = z.object({

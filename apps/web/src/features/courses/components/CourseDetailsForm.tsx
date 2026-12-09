@@ -7,6 +7,12 @@ import {
   type CourseCreateInput,
   type ManagedCourse,
   type Medium,
+  LEVEL_LABEL,
+  LEVELS,
+  STREAM_LABEL,
+  STREAMS,
+  type Level,
+  type Stream,
 } from '@lms/shared';
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Field, Select, TextArea } from '@/components/ui';
@@ -43,6 +49,8 @@ export function CourseDetailsForm({
   const [grade, setGrade] = useState(initial?.grade ?? '');
   const [subject, setSubject] = useState(initial?.subject ?? '');
   const [medium, setMedium] = useState<Medium | ''>(initial?.medium ?? '');
+  const [level, setLevel] = useState<Level | ''>(initial?.level ?? '');
+  const [stream, setStream] = useState<Stream | ''>(initial?.stream ?? '');
   const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
@@ -57,6 +65,8 @@ export function CourseDetailsForm({
       grade,
       subject,
       medium: medium || null,
+      level: level || null,
+      stream: level === 'AL' ? stream || null : null,
       priceCents: toCents(price),
       ...(teachers ? { teacherId: teacherId || undefined } : {}),
     });
@@ -122,10 +132,28 @@ export function CourseDetailsForm({
         error={errors.description}
         rows={4}
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select label="Level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')}>
+          <option value="">Not set</option>
+          {LEVELS.map((l) => (
+            <option key={l} value={l}>
+              {LEVEL_LABEL[l]}
+            </option>
+          ))}
+        </Select>
+        {level === 'AL' && (
+          <Select label="A/L stream" value={stream} onChange={(e) => setStream(e.target.value as Stream | '')}>
+            <option value="">Not set</option>
+            {STREAMS.map((st) => (
+              <option key={st} value={st}>
+                {STREAM_LABEL[st]}
+              </option>
+            ))}
+          </Select>
+        )}
         <Field
-          label="Grade / exam"
-          placeholder="e.g. A/L 2027"
+          label="Exam year / batch"
+          placeholder="e.g. 2027"
           value={grade}
           onChange={(e) => setGrade(e.target.value)}
           error={errors.grade}

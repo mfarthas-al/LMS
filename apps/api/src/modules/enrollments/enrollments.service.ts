@@ -5,6 +5,8 @@ import type {
   CatalogCourseDetail,
   CatalogQuery,
   Medium,
+  Stream,
+  Level,
   Paginated,
   ViewerCourseState,
 } from '@lms/shared';
@@ -195,6 +197,8 @@ function toCatalog(c: CourseRow, viewer: ViewerCourseState): CatalogCourse {
     grade: c.grade,
     subject: c.subject,
     medium: c.medium as Medium | null,
+    level: c.level as Level | null,
+    stream: c.stream as Stream | null,
     priceCents: c.priceCents,
     teacher: c.teacher,
     unitCount: c.units.length,

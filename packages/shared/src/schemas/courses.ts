@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_PRICE_CENTS, MEDIUMS } from '../constants/courses';
+import { LEVELS, MAX_PRICE_CENTS, MEDIUMS, STREAMS } from '../constants/courses';
 import { parseYouTubeId } from '../utils/youtube';
 
 /** Optional free text: blank becomes null so it can clear a saved value. */
@@ -20,6 +20,9 @@ const courseFields = {
   grade: optionalText(50),
   subject: optionalText(80),
   medium: z.enum(MEDIUMS).nullable().optional(),
+  level: z.enum(LEVELS).nullable().optional(),
+  /** A/L only. The API clears it when the course is not A/L. */
+  stream: z.enum(STREAMS).nullable().optional(),
   priceCents: z
     .number({ error: 'Enter a price' })
     .int('Use whole cents')

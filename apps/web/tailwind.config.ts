@@ -74,12 +74,23 @@ export default {
         shimmer: { '100%': { transform: 'translateX(100%)' } },
         float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
         'pop-in': { from: { opacity: '0', transform: 'translateY(-4px) scale(0.98)' }, to: { opacity: '1', transform: 'none' } },
+        // Home page decoration
+        drift: {
+          '0%, 100%': { transform: 'translate(0, 0) rotate(0deg)' },
+          '33%': { transform: 'translate(10px, -14px) rotate(6deg)' },
+          '66%': { transform: 'translate(-8px, 8px) rotate(-4deg)' },
+        },
+        'pulse-ring': { '0%': { transform: 'scale(1)', opacity: '0.55' }, '100%': { transform: 'scale(1.9)', opacity: '0' } },
       },
       animation: {
         float: 'float 5s ease-in-out infinite',
         'pop-in': 'pop-in 140ms ease-out',
         'fade-in': 'fade-in 150ms ease-out',
         'slide-in-left': 'slide-in-left 200ms ease-out',
+        drift: 'drift 14s ease-in-out infinite',
+        'drift-slow': 'drift 22s ease-in-out infinite reverse',
+        'spin-slow': 'spin 40s linear infinite',
+        'pulse-ring': 'pulse-ring 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite',
       },
     },
   },

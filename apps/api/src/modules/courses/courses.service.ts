@@ -16,6 +16,8 @@ import {
   type LessonUpdateInput,
   type ManagedCourse,
   type Medium,
+  type Stream,
+  type Level,
   type Paginated,
   type UnitInput,
 } from '@lms/shared';
@@ -121,6 +123,8 @@ export class CoursesService {
         grade: input.grade ?? null,
         subject: input.subject ?? null,
         medium: input.medium ?? null,
+        level: input.level ?? null,
+        stream: input.level === 'AL' ? (input.stream ?? null) : null,
         priceCents: input.priceCents,
       },
     });
@@ -151,6 +155,14 @@ export class CoursesService {
       );
     }
 
+    // Only A/L courses have a stream: clear it whenever the course is (or becomes) not A/L.
+    if (fields.level !== undefined || fields.stream !== undefined) {
+      const level =
+        fields.level !== undefined
+          ? fields.level
+          : ((await this.prisma.course.findUnique({ where: { id: courseId }, select: { level: true } }))?.level as Level | null);
+      if (level !== 'AL') fields.stream = null;
+    }
     const changed = Object.keys(fields).filter((k) => fields[k as keyof typeof fields] !== undefined);
     if (changed.length > 0) {
       const updated = await this.prisma.course.update({ where: { id: courseId }, data: fields, select: courseRefSelect });
@@ -446,6 +458,8 @@ function toSummary(c: SummaryRow): CourseSummary {
     grade: c.grade,
     subject: c.subject,
     medium: c.medium as Medium | null,
+    level: c.level as Level | null,
+    stream: c.stream as Stream | null,
     priceCents: c.priceCents,
     isPublished: c.isPublished,
     publishedAt: c.publishedAt?.toISOString() ?? null,
