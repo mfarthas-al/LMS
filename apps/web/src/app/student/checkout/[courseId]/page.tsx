@@ -11,7 +11,7 @@ import {
 } from '@lms/shared';
 import { AlertCircle, ArrowLeft, Check, Copy, FileUp, Landmark, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Alert, Button, Field, PageHeader, Spinner } from '@/components/ui';
 import { courseMeta } from '@/features/courses/components/CatalogCard';
@@ -29,6 +29,8 @@ function today() {
 /** Pay by bank deposit / transfer: show the account, then upload the slip for an admin to check. */
 export default function Page() {
   const { courseId } = useParams<{ courseId: string }>();
+  // ?unit=<id> buys one unit; without it the student buys every unit they don't have yet.
+  const unitId = useSearchParams().get('unit');
   const router = useRouter();
   const [course, setCourse] = useState<CatalogCourseDetail | null>(null);
   const [bank, setBank] = useState<BankDetails | null | undefined>(undefined);
@@ -47,16 +49,17 @@ export default function Page() {
       ([c, b]) => {
         setCourse(c);
         setBank(b);
-        setAmount(String(c.priceCents / 100));
+        const unit = unitId ? c.units.find((u) => u.id === unitId) : null;
+        setAmount(String((unit ? unit.priceCents : c.viewer.buyAllCents) / 100));
       },
       (err) => setLoadError(apiErrors(err).message),
     );
-  }, [courseId]);
+  }, [courseId, unitId]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError('');
-    const { data, errors } = validate(slipUploadSchema, { courseId, reference, amount, paidAt });
+    const { data, errors } = validate(slipUploadSchema, { courseId, ...(unitId ? { unitId } : {}), reference, amount, paidAt });
     if (!file) errors.slip = 'Attach a photo or PDF of your slip';
     else if (!(SLIP_MIME_TYPES as readonly string[]).includes(file.type)) errors.slip = 'Upload a JPG, PNG or PDF';
     else if (file.type === 'application/pdf' && file.size > SLIP_PDF_MAX_BYTES)
@@ -75,6 +78,7 @@ export default function Page() {
 
     const form = new FormData();
     form.set('courseId', courseId);
+    if (unitId) form.set('unitId', unitId);
     form.set('reference', reference);
     form.set('amount', amount);
     form.set('paidAt', paidAt);
@@ -93,12 +97,27 @@ export default function Page() {
   if (loadError) return <Alert>{loadError}</Alert>;
   if (!course || bank === undefined) return <Spinner />;
 
-  const blocked =
-    course.viewer.status === 'enrolled'
-      ? 'You’re already enrolled in this course.'
-      : course.viewer.status === 'pending'
-        ? 'Your slip for this course is already waiting for review.'
-        : course.priceCents === 0
+  const unit = unitId ? (course.units.find((u) => u.id === unitId) ?? null) : null;
+  const owed = unit ? unit.priceCents : course.viewer.buyAllCents;
+  const remaining = course.units.filter((u) => u.viewer.status !== 'owned' && u.priceCents > 0);
+  const remainingCents = remaining.reduce((n, u) => n + u.priceCents, 0);
+  const what = unit ? unit.title : `All ${remaining.length} unit${remaining.length === 1 ? '' : 's'}`;
+
+  const blocked = unitId
+    ? !unit
+      ? 'This unit wasn’t found. Go back to the course and pick a unit.'
+      : unit.viewer.status === 'owned'
+        ? 'You already have this unit.'
+        : unit.viewer.status === 'pending'
+          ? 'Your slip for this unit is already waiting for review.'
+          : unit.priceCents === 0
+            ? 'This unit is free — open it from the course page.'
+            : null
+    : course.viewer.status === 'enrolled'
+      ? 'You already have every unit of this course.'
+      : course.viewer.status === 'pending' || course.units.some((u) => u.viewer.status === 'pending')
+        ? 'A slip for this course is already waiting for review. You can buy the rest once it’s checked.'
+        : owed === 0
           ? 'This course is free — enroll from the course page.'
           : null;
 
@@ -115,7 +134,7 @@ export default function Page() {
           </Link>
         }
         title="Pay by bank slip"
-        description="Deposit or transfer the course fee, then upload your slip. An admin checks it and unlocks the course."
+        description={`Deposit or transfer the fee for ${unit ? `“${unit.title}”` : 'all the units'}, then upload your slip. An admin checks it and unlocks ${unit ? 'the unit' : 'them'}.`}
       />
 
       {blocked ? (
@@ -132,7 +151,7 @@ export default function Page() {
                   <Row label="Branch" value={bank.branch} />
                   <Row label="Account name" value={bank.accountName} />
                   <Row label="Account number" value={<CopyValue value={bank.accountNumber} />} />
-                  <Row label="Amount" value={<span className="font-semibold">{formatLkr(course.priceCents)}</span>} />
+                  <Row label="Amount" value={<span className="font-semibold">{formatLkr(owed)}</span>} />
                 </dl>
               ) : (
                 <Alert kind="warning">Bank details haven’t been set up yet. Please contact the institute.</Alert>
@@ -226,9 +245,23 @@ export default function Page() {
               <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate-500">{courseMeta(course) || 'Course'}</p>
               <p className="mt-1 font-semibold leading-snug">{course.title}</p>
               <p className="mt-1 text-sm text-slate-500">by {course.teacher.name}</p>
-              <div className="mt-5 flex items-baseline justify-between border-t border-slate-200/70 pt-4">
+              <div className="mt-5 space-y-2 border-t border-slate-200/70 pt-4 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-slate-600">{what}</span>
+                  <span className={cn('shrink-0', !unit && remainingCents > owed && 'text-slate-400 line-through')}>
+                    {formatLkr(unit ? unit.priceCents : remainingCents)}
+                  </span>
+                </div>
+                {!unit && remainingCents > owed && (
+                  <div className="flex items-baseline justify-between text-emerald-700">
+                    <span>Buy-all discount ({course.discountPercent}%)</span>
+                    <span>−{formatLkr(remainingCents - owed)}</span>
+                  </div>
+                )}
+              </div>
+              <div className="mt-3 flex items-baseline justify-between border-t border-slate-200/70 pt-4">
                 <span className="text-sm text-slate-500">Total</span>
-                <span className="text-xl font-semibold tracking-tight">{formatLkr(course.priceCents)}</span>
+                <span className="text-xl font-semibold tracking-tight">{formatLkr(owed)}</span>
               </div>
               <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-slate-500">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />

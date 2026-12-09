@@ -9,6 +9,37 @@ changed or deployed.
 
 ---
 
+## 2026-12-10 — Sell units one by one (client change)
+
+On branch `feat/unit-pricing`, **not released yet**.
+
+- A course is now a **subject package** (e.g. "O/L ICT — 2027 (Sinhala)"). Its **units are what
+  students buy**, each with its own price. 0 means a free unit.
+- The course form has a **"Buy all units" discount %** instead of a price. The course price is
+  worked out automatically: all units together, minus the discount.
+- Course editor: each unit has a price field, and the header shows the "all units" price.
+- Student course page: every unit shows **Buy · Rs. X**, Owned, Free or Slip in review. The side
+  card offers **"Buy all units"** with the saving shown. Students who own some units only pay for
+  the rest.
+- Checkout handles one unit or all remaining units. Admin approval opens exactly what was paid for.
+- Student and admin payment lists show which unit each slip was for.
+- Catalog and home page show "from Rs. X / unit".
+- Free units (price 0) open to every signed-in student.
+- Database migration `20261210100000_unit_pricing`: discount on courses, a required price on
+  units, one enrollment per student per unit. Existing courses get their old price shared evenly
+  across their units.
+- 9 new tests (unit prices, buy one, buy all, discount rounding).
+- Notes, defaults and client questions: `docs/requirements/unit-pricing.md`.
+
+**Decisions (2026-12-10)**
+- Unit prices **can differ** within a subject (confirmed).
+- These 4 defaults are **in use for now and go to a client review**:
+  1. The "buy all" discount applies to all the units a student doesn't have yet, in one payment
+     (students who own some units get the discount on the rest).
+  2. New units added later are free for students who bought "all units"; single-unit buyers pay for them.
+  3. Access is lifetime.
+  4. The teacher sets the discount; admins can change it.
+
 ## 2026-12-09 — New home page, O/L and A/L levels, streams
 
 **Home page (built from the client's "Home page" PDF; craft.do used for style ideas only)**

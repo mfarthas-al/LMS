@@ -10,7 +10,12 @@ export interface CourseSummary {
   level: Level | null;
   /** A/L only. */
   stream: Stream | null;
+  /** Price of all units together, after the discount. */
   priceCents: number;
+  /** Sum of the unit prices, before the discount. */
+  unitsTotalCents: number;
+  /** "Buy all units" discount, 0-90. */
+  discountPercent: number;
   isPublished: boolean;
   publishedAt: string | null;
   createdAt: string;
@@ -18,7 +23,7 @@ export interface CourseSummary {
   teacher: { id: string; name: string };
   unitCount: number;
   lessonCount: number;
-  /** Students with active access to the whole course. */
+  /** Students with access to the whole course or at least one unit. */
   enrolledCount: number;
 }
 
@@ -36,6 +41,7 @@ export interface ManagedUnit {
   id: string;
   title: string;
   position: number;
+  priceCents: number;
   lessons: ManagedLesson[];
 }
 

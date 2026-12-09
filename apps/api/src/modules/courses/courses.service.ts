@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
+  bundlePriceCents,
   isAdminRole,
   type CourseCreateInput,
   type CourseListQuery,
@@ -20,18 +21,18 @@ import {
   type Level,
   type Paginated,
   type UnitInput,
+  type UnitUpdateInput,
 } from '@lms/shared';
+import { studentCountsByCourse } from '../../common/course-access';
 import type { RequestUser } from '../../common/types/request-user';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { YouTubeService } from './youtube.service';
 
-const activeEnrollment = () => ({ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
 
 const summaryInclude = {
   teacher: { select: { id: true, name: true } },
-  units: { select: { _count: { select: { lessons: true } } } },
-  _count: { select: { enrollments: { where: activeEnrollment() } } },
+  units: { select: { priceCents: true, _count: { select: { lessons: true } } } },
 } satisfies Prisma.CourseInclude;
 
 const managedInclude = {
@@ -97,13 +98,14 @@ export class CoursesService {
         take: query.pageSize,
       }),
     ]);
-    return { items: rows.map(toSummary), total, page: query.page, pageSize: query.pageSize };
+    const counts = await studentCountsByCourse(this.prisma, rows.map((c) => c.id));
+    return { items: rows.map((c) => toSummary(c, counts.get(c.id) ?? 0)), total, page: query.page, pageSize: query.pageSize };
   }
 
   async get(actor: RequestUser, courseId: string): Promise<ManagedCourse> {
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, include: managedInclude });
     if (!course || !this.canView(actor, course.teacherId)) throw notFound();
-    const enrolled = await this.prisma.enrollment.count({ where: { courseId, ...activeEnrollment() } });
+    const enrolled = (await studentCountsByCourse(this.prisma, [courseId])).get(courseId) ?? 0;
     return toManaged(course, actor, enrolled);
   }
 
@@ -125,7 +127,8 @@ export class CoursesService {
         medium: input.medium ?? null,
         level: input.level ?? null,
         stream: input.level === 'AL' ? (input.stream ?? null) : null,
-        priceCents: input.priceCents,
+        priceCents: 0, // set from the unit prices as units are added
+        discountPercent: input.discountPercent,
       },
     });
     await this.trail(actor, 'course.created', course, { targetType: 'Course', targetId: course.id }, {}, ip);
@@ -166,6 +169,7 @@ export class CoursesService {
     const changed = Object.keys(fields).filter((k) => fields[k as keyof typeof fields] !== undefined);
     if (changed.length > 0) {
       const updated = await this.prisma.course.update({ where: { id: courseId }, data: fields, select: courseRefSelect });
+      if (fields.discountPercent !== undefined) await this.syncPrice(courseId);
       await this.trail(actor, 'course.updated', updated, { targetType: 'Course', targetId: courseId }, { fields: changed.join(', ') }, ip);
     }
     return this.get(actor, courseId);
@@ -226,21 +230,42 @@ export class CoursesService {
     const course = await this.ownCourse(actor, courseId);
     const last = await this.prisma.unit.aggregate({ where: { courseId }, _max: { position: true } });
     const unit = await this.prisma.unit.create({
-      data: { courseId, title: input.title, position: (last._max.position ?? 0) + 1 },
+      data: { courseId, title: input.title, priceCents: input.priceCents, position: (last._max.position ?? 0) + 1 },
     });
-    await this.trail(actor, 'unit.created', course, { targetType: 'Unit', targetId: unit.id }, { unitTitle: unit.title }, ip);
+    await this.syncPrice(courseId);
+    await this.trail(
+      actor,
+      'unit.created',
+      course,
+      { targetType: 'Unit', targetId: unit.id },
+      { unitTitle: unit.title, priceCents: unit.priceCents },
+      ip,
+    );
     return this.touchAndGet(actor, courseId);
   }
 
-  async updateUnit(actor: RequestUser, unitId: string, input: UnitInput, ip?: string): Promise<ManagedCourse> {
+  async updateUnit(actor: RequestUser, unitId: string, input: UnitUpdateInput, ip?: string): Promise<ManagedCourse> {
     const unit = await this.ownUnit(actor, unitId);
-    await this.prisma.unit.update({ where: { id: unitId }, data: { title: input.title } });
+    await this.prisma.unit.update({
+      where: { id: unitId },
+      data: {
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
+      },
+    });
+    if (input.priceCents !== undefined && input.priceCents !== unit.priceCents) await this.syncPrice(unit.courseId);
     await this.trail(
       actor,
       'unit.updated',
       unit.course,
       { targetType: 'Unit', targetId: unitId },
-      { fromUnitTitle: unit.title, unitTitle: input.title },
+      {
+        fromUnitTitle: unit.title,
+        unitTitle: input.title ?? unit.title,
+        ...(input.priceCents !== undefined && input.priceCents !== unit.priceCents
+          ? { fromPriceCents: unit.priceCents, priceCents: input.priceCents }
+          : {}),
+      },
       ip,
     );
     return this.touchAndGet(actor, unit.courseId);
@@ -256,6 +281,7 @@ export class CoursesService {
       throw new ConflictException({ code: 'UNIT_HAS_STUDENTS', message: 'Students have paid for this unit.' });
     }
     await this.prisma.unit.delete({ where: { id: unitId } }); // lessons cascade
+    await this.syncPrice(unit.courseId);
     await this.trail(actor, 'unit.deleted', unit.course, { targetType: 'Unit', targetId: unitId }, { unitTitle: unit.title }, ip);
     return this.touchAndGet(actor, unit.courseId);
   }
@@ -368,7 +394,7 @@ export class CoursesService {
   private async ownUnit(actor: RequestUser, unitId: string) {
     const unit = await this.prisma.unit.findUnique({
       where: { id: unitId },
-      select: { id: true, title: true, courseId: true, course: { select: courseRefSelect } },
+      select: { id: true, title: true, priceCents: true, courseId: true, course: { select: courseRefSelect } },
     });
     if (!unit || !this.canEdit(actor, unit.course.teacherId)) {
       throw new NotFoundException({ code: 'UNIT_NOT_FOUND', message: 'Unit not found' });
@@ -432,6 +458,18 @@ export class CoursesService {
     });
   }
 
+  /** Course price = all its units together, minus the "buy all" discount. Call after any price change. */
+  private async syncPrice(courseId: string) {
+    const course = await this.prisma.course.findUniqueOrThrow({
+      where: { id: courseId },
+      select: { discountPercent: true, units: { select: { priceCents: true } } },
+    });
+    await this.prisma.course.update({
+      where: { id: courseId },
+      data: { priceCents: bundlePriceCents(course.units.map((u) => u.priceCents), course.discountPercent) },
+    });
+  }
+
   /** Content changed → bump the course's updatedAt, then return the fresh tree. */
   private async touchAndGet(actor: RequestUser, courseId: string) {
     await this.prisma.course.update({ where: { id: courseId }, data: { updatedAt: new Date() } });
@@ -450,7 +488,7 @@ function assertSameSet(current: string[], next: string[]) {
   }
 }
 
-function toSummary(c: SummaryRow): CourseSummary {
+function toSummary(c: SummaryRow, enrolledCount: number): CourseSummary {
   return {
     id: c.id,
     title: c.title,
@@ -461,6 +499,8 @@ function toSummary(c: SummaryRow): CourseSummary {
     level: c.level as Level | null,
     stream: c.stream as Stream | null,
     priceCents: c.priceCents,
+    unitsTotalCents: c.units.reduce((n, u) => n + u.priceCents, 0),
+    discountPercent: c.discountPercent,
     isPublished: c.isPublished,
     publishedAt: c.publishedAt?.toISOString() ?? null,
     createdAt: c.createdAt.toISOString(),
@@ -468,7 +508,7 @@ function toSummary(c: SummaryRow): CourseSummary {
     teacher: c.teacher,
     unitCount: c.units.length,
     lessonCount: c.units.reduce((n, u) => n + u._count.lessons, 0),
-    enrolledCount: c._count.enrollments,
+    enrolledCount,
   };
 }
 
@@ -476,9 +516,8 @@ function toManaged(c: ManagedRow, actor: RequestUser, enrolledCount: number): Ma
   return {
     ...toSummary({
       ...c,
-      units: c.units.map((u) => ({ _count: { lessons: u.lessons.length } })),
-      _count: { enrollments: enrolledCount },
-    }),
+      units: c.units.map((u) => ({ priceCents: u.priceCents, _count: { lessons: u.lessons.length } })),
+    }, enrolledCount),
     hasStudents: c._count.enrollments + c._count.payments > 0,
     canEdit: c.teacherId === actor.id || isAdminRole(actor.role),
     canChangeTeacher: isAdminRole(actor.role),
@@ -486,6 +525,7 @@ function toManaged(c: ManagedRow, actor: RequestUser, enrolledCount: number): Ma
       id: u.id,
       title: u.title,
       position: u.position,
+      priceCents: u.priceCents,
       lessons: u.lessons.map((l) => ({
         id: l.id,
         title: l.title,

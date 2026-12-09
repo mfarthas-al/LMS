@@ -65,7 +65,7 @@ export function CourseTable({
                 </span>
               </td>
               <td className="hidden whitespace-nowrap font-semibold text-slate-900 sm:table-cell">
-                {c.priceCents === 0 ? 'Free' : formatLkr(c.priceCents)}
+                {c.priceCents === 0 ? 'Free' : c.fromUnitPriceCents !== null && c.unitCount > 1 ? `from ${formatLkr(c.fromUnitPriceCents)} / unit` : formatLkr(c.priceCents)}
               </td>
               <td className="hidden whitespace-nowrap text-slate-700 lg:table-cell">
                 <span className="inline-flex items-center gap-1.5">

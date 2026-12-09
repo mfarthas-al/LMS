@@ -27,6 +27,8 @@ import type {
   CourseSummary,
   CourseUpdateInput,
   LessonFormInput,
+  UnitInput,
+  UnitUpdateInput,
   LearnLesson,
   LoginInput,
   ManagedCourse,
@@ -197,11 +199,12 @@ export function createCoursesApi(api: ApiClient) {
       api.patch<ManagedCourse>(`/courses/${id(courseId)}/publish`, { isPublished }),
     remove: (courseId: string) => api.delete<void>(`/courses/${id(courseId)}`),
 
-    addUnit: (courseId: string, title: string) =>
-      api.post<ManagedCourse>(`/courses/${id(courseId)}/units`, { title }),
+    addUnit: (courseId: string, input: UnitInput) =>
+      api.post<ManagedCourse>(`/courses/${id(courseId)}/units`, input),
     reorderUnits: (courseId: string, ids: string[]) =>
       api.put<ManagedCourse>(`/courses/${id(courseId)}/units/order`, { ids }),
-    renameUnit: (unitId: string, title: string) => api.patch<ManagedCourse>(`/units/${id(unitId)}`, { title }),
+    /** Change a unit's title and/or price. */
+    updateUnit: (unitId: string, input: UnitUpdateInput) => api.patch<ManagedCourse>(`/units/${id(unitId)}`, input),
     removeUnit: (unitId: string) => api.delete<ManagedCourse>(`/units/${id(unitId)}`),
 
     addLesson: (unitId: string, input: LessonFormInput) =>
@@ -243,7 +246,7 @@ export function createEnrollApi(api: ApiClient) {
     myCourses: () => api.get<CatalogCourse[]>('/me/courses'),
 
     bankDetails: () => api.get<BankDetails | null>('/payments/bank-details'),
-    /** form: slip (File) + courseId, reference, amount, paidAt. */
+    /** form: slip (File) + courseId, optional unitId (one unit; leave out to buy all units), reference, amount, paidAt. */
     submitSlip: (form: FormData) => api.post<StudentPayment>('/payments/manual', form),
     myPayments: () => api.get<StudentPayment[]>('/payments/mine'),
     slip: (paymentId: string) => api.getBlob(`/payments/${id(paymentId)}/slip`),

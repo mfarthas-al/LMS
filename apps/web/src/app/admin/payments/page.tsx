@@ -140,7 +140,7 @@ function PaymentRow({
   const mismatch = p.slipAmountCents !== null && p.slipAmountCents !== p.amountCents;
 
   async function approve() {
-    if (!confirm(`Approve ${formatLkr(p.amountCents)} from ${p.student.name}? They get access to “${p.course.title}” immediately.`)) return;
+    if (!confirm(`Approve ${formatLkr(p.amountCents)} from ${p.student.name}? They get access to “${p.course.title}${p.unit ? ` · ${p.unit.title}` : ' · all units'}” immediately.`)) return;
     setBusy('approve');
     setError('');
     try {
@@ -179,9 +179,14 @@ function PaymentRow({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-900">{p.student.name}</p>
           <p className="truncate text-xs text-slate-500">{p.student.email}</p>
-          <p className="mt-1 truncate text-sm text-slate-700 md:hidden">{p.course.title}</p>
+          <p className="mt-1 truncate text-sm text-slate-700 md:hidden">
+            {p.course.title} · {p.unit ? p.unit.title : 'All units'}
+          </p>
         </div>
-        <p className="hidden min-w-0 flex-1 truncate text-sm text-slate-700 md:block">{p.course.title}</p>
+        <div className="hidden min-w-0 flex-1 md:block">
+          <p className="truncate text-sm text-slate-700">{p.course.title}</p>
+          <p className="truncate text-xs text-slate-500">{p.unit ? p.unit.title : 'All units'}</p>
+        </div>
         <div className="flex shrink-0 flex-col items-end gap-1 text-right">
           <span className={cn('text-sm font-semibold tabular-nums', mismatch && 'text-red-600')}>
             {formatLkr(p.slipAmountCents ?? p.amountCents)}

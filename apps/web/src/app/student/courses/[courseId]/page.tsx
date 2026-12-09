@@ -66,6 +66,11 @@ export default function Page() {
   const v = course.viewer;
   const free = course.priceCents === 0;
   const enrolled = v.status === 'enrolled';
+  const ownsSome = v.ownedUnitCount > 0;
+  // "Buy all" covers the paid units the student doesn't have yet.
+  const remaining = course.units.filter((u) => u.viewer.status !== 'owned' && u.priceCents > 0);
+  const remainingCents = remaining.reduce((n, u) => n + u.priceCents, 0);
+  const saving = remainingCents - v.buyAllCents;
   const lessonCount = course.units.reduce((n, u) => n + u.lessons.length, 0);
   const previewCount = course.units.reduce((n, u) => n + u.lessons.filter((l) => l.isFreePreview).length, 0);
 
@@ -151,14 +156,21 @@ export default function Page() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{u.title}</p>
                   </div>
-                  <span className="shrink-0 text-xs text-slate-500">
+                  <span className="hidden shrink-0 text-xs text-slate-500 sm:inline">
                     {u.lessons.length} lesson{u.lessons.length === 1 ? '' : 's'}
                   </span>
+                  <UnitAction courseId={course.id} unit={u} />
                 </div>
+                {u.viewer.status === 'rejected' && (
+                  <p className="border-b border-slate-200/70 bg-amber-50 px-5 py-2 text-xs text-amber-800">
+                    Your slip for this unit was rejected{u.viewer.rejectReason ? `: ${u.viewer.rejectReason}` : '.'} You can upload a new one.
+                  </p>
+                )}
                 <ul className="divide-y divide-slate-200/60">
                   {u.lessons.map((l) => {
-                    const open = l.hasVideo && (enrolled || l.isFreePreview);
-                    const state = !l.hasVideo ? 'soon' : open ? (l.isFreePreview && !enrolled ? 'preview' : 'open') : 'locked';
+                    const owned = enrolled || u.viewer.status === 'owned';
+                    const open = l.hasVideo && (owned || l.isFreePreview);
+                    const state = !l.hasVideo ? 'soon' : open ? (l.isFreePreview && !owned ? 'preview' : 'open') : 'locked';
                     const row = (
                       <>
                         <LessonIcon state={state} />
@@ -229,19 +241,44 @@ export default function Page() {
             {enrolled ? (
               <div className="flex items-center gap-2 text-emerald-700">
                 <CheckCircle2 className="h-5 w-5" aria-hidden />
-                <p className="text-[15px] font-semibold">You’re enrolled</p>
+                <p className="text-[15px] font-semibold">You have every unit</p>
               </div>
+            ) : free ? (
+              <>
+                <p className="text-3xl font-semibold tracking-tight">Free</p>
+                <p className="mt-1 text-sm text-slate-500">Free course · enroll instantly</p>
+              </>
             ) : (
               <>
-                <p className="text-3xl font-semibold tracking-tight">{formatLkr(course.priceCents)}</p>
-                <p className="mt-1 text-sm text-slate-500">{free ? 'Free course · enroll instantly' : 'One payment · full course access'}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {ownsSome ? `Buy the other ${remaining.length} unit${remaining.length === 1 ? '' : 's'}` : `Buy all ${remaining.length} units`}
+                </p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                  <p className="text-3xl font-semibold tracking-tight">{formatLkr(v.buyAllCents)}</p>
+                  {saving > 0 && <p className="text-sm text-slate-400 line-through">{formatLkr(remainingCents)}</p>}
+                </div>
+                <p className="mt-1 text-sm text-slate-500">
+                  {saving > 0 ? (
+                    <span className="font-semibold text-emerald-700">
+                      Save {formatLkr(saving)} ({course.discountPercent}% off)
+                    </span>
+                  ) : (
+                    'One payment for every unit'
+                  )}
+                  {' · or buy units one at a time'}
+                </p>
+                {ownsSome && (
+                  <p className="mt-2 text-sm font-medium text-slate-700">
+                    You have {v.ownedUnitCount} of {course.units.length} units
+                  </p>
+                )}
               </>
             )}
 
             <div className="mt-5 space-y-3">
               <Alert>{error}</Alert>
 
-              {enrolled && v.firstLessonId && (
+              {(enrolled || ownsSome) && v.firstLessonId && (
                 <Link href={`/student/learn/${v.firstLessonId}`} className={buttonClass('primary', 'lg', 'w-full')}>
                   <PlayCircle className="h-4 w-4" aria-hidden />
                   Start learning
@@ -250,7 +287,7 @@ export default function Page() {
 
               {v.status === 'pending' && (
                 <Alert kind="info">
-                  Your payment slip is being checked. You’ll get access as soon as an admin approves it.{' '}
+                  Your slip for all units is being checked. You’ll get access as soon as an admin approves it.{' '}
                   <Link href="/student/payments" className="font-semibold underline underline-offset-2">
                     View payments
                   </Link>
@@ -259,7 +296,7 @@ export default function Page() {
 
               {v.status === 'rejected' && (
                 <Alert kind="warning">
-                  Your last payment slip was rejected{v.rejectReason ? `: ${v.rejectReason}` : '.'} You can upload a new one.
+                  Your last slip for all units was rejected{v.rejectReason ? `: ${v.rejectReason}` : '.'} You can upload a new one.
                 </Alert>
               )}
 
@@ -270,11 +307,11 @@ export default function Page() {
                   </Button>
                 ) : (
                   <Link href={`/student/checkout/${course.id}`} className={buttonClass('primary', 'lg', 'w-full')}>
-                    {v.status === 'rejected' ? 'Upload a new slip' : 'Enroll — pay by bank slip'}
+                    {v.status === 'rejected' ? 'Upload a new slip' : ownsSome ? 'Buy the other units' : 'Buy all units — bank slip'}
                   </Link>
                 ))}
 
-              {!enrolled && v.firstLessonId && (
+              {!enrolled && !ownsSome && v.firstLessonId && (
                 <Link href={`/student/learn/${v.firstLessonId}`} className={buttonClass('secondary', 'lg', 'w-full')}>
                   <Eye className="h-4 w-4" aria-hidden />
                   Watch free preview
@@ -300,6 +337,25 @@ export default function Page() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Price and Buy button (or Owned / under review) on a unit. */
+function UnitAction({ courseId, unit }: { courseId: string; unit: CatalogCourseDetail['units'][number] }) {
+  if (unit.viewer.status === 'owned') {
+    return <Badge tone="green">{unit.priceCents === 0 ? 'Free' : 'Owned'}</Badge>;
+  }
+  if (unit.viewer.status === 'pending') {
+    return <Badge tone="amber">Slip in review</Badge>;
+  }
+  return (
+    <Link
+      href={`/student/checkout/${courseId}?unit=${unit.id}`}
+      className={buttonClass('secondary', 'sm', 'shrink-0')}
+      aria-label={`Buy ${unit.title} for ${formatLkr(unit.priceCents)}`}
+    >
+      Buy · {formatLkr(unit.priceCents)}
+    </Link>
   );
 }
 

@@ -59,6 +59,7 @@ function Payments() {
                     >
                       {p.course.title}
                     </Link>
+                    <p className="text-sm text-slate-600">{p.unit ? p.unit.title : 'All units'}</p>
                     <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:flex sm:flex-wrap">
                       <Meta label="Amount" value={formatLkr(p.slipAmountCents ?? p.amountCents)} />
                       <Meta label="Paid" value={formatDate(p.paidAt)} />
@@ -75,7 +76,7 @@ function Payments() {
                   <div className="mt-4">
                     <Alert kind="warning">
                       Rejected{p.rejectReason ? `: ${p.rejectReason}` : ''}.{' '}
-                      <Link href={`/student/checkout/${p.course.id}`} className="font-semibold underline underline-offset-2">
+                      <Link href={`/student/checkout/${p.course.id}${p.unit ? `?unit=${p.unit.id}` : ''}`} className="font-semibold underline underline-offset-2">
                         Upload a new slip
                       </Link>
                     </Alert>

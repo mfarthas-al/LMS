@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LEVELS, MAX_PRICE_CENTS, MEDIUMS, STREAMS } from '../constants/courses';
+import { LEVELS, MAX_DISCOUNT_PERCENT, MAX_PRICE_CENTS, MEDIUMS, STREAMS } from '../constants/courses';
 import { parseYouTubeId } from '../utils/youtube';
 
 /** Optional free text: blank becomes null so it can clear a saved value. */
@@ -23,17 +23,24 @@ const courseFields = {
   level: z.enum(LEVELS).nullable().optional(),
   /** A/L only. The API clears it when the course is not A/L. */
   stream: z.enum(STREAMS).nullable().optional(),
-  priceCents: z
-    .number({ error: 'Enter a price' })
-    .int('Use whole cents')
-    .min(0, 'Price cannot be negative')
-    .max(MAX_PRICE_CENTS, 'Price is too high'),
+  /** "Buy all units" discount. The course price itself is worked out from its unit prices. */
+  discountPercent: z
+    .number({ error: 'Enter a discount' })
+    .int('Use a whole number')
+    .min(0, 'Discount cannot be negative')
+    .max(MAX_DISCOUNT_PERCENT, `At most ${MAX_DISCOUNT_PERCENT}%`),
 };
+
+const priceCents = z
+  .number({ error: 'Enter a price' })
+  .int('Use whole cents')
+  .min(0, 'Price cannot be negative')
+  .max(MAX_PRICE_CENTS, 'Price is too high');
 
 /** Admins only: which teacher owns the course. Ignored for teachers (they always own what they create). */
 const teacherId = z.string().trim().min(1, 'Choose a teacher').max(64);
 
-export const courseCreateSchema = z.object({ ...courseFields, teacherId: teacherId.optional() });
+export const courseCreateSchema = z.object({ ...courseFields, discountPercent: courseFields.discountPercent.default(0), teacherId: teacherId.optional() });
 export const courseUpdateSchema = z.object({ ...courseFields, teacherId }).partial();
 export const coursePublishSchema = z.object({ isPublished: z.boolean() });
 
@@ -44,7 +51,9 @@ export const courseListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const unitSchema = z.object({ title });
+/** A unit is what students buy: it has its own price (0 = free). */
+export const unitSchema = z.object({ title, priceCents });
+export const unitUpdateSchema = unitSchema.partial();
 
 /** A YouTube link or bare ID → its video ID. Blank removes the video. */
 export const youtubeLinkSchema = z
@@ -84,6 +93,7 @@ export type CourseCreateInput = z.infer<typeof courseCreateSchema>;
 export type CourseUpdateInput = z.infer<typeof courseUpdateSchema>;
 export type CourseListQuery = z.infer<typeof courseListQuerySchema>;
 export type UnitInput = z.infer<typeof unitSchema>;
+export type UnitUpdateInput = z.infer<typeof unitUpdateSchema>;
 /** youtubeUrl here is already the parsed video ID (or null). */
 export type LessonCreateInput = z.infer<typeof lessonCreateSchema>;
 export type LessonUpdateInput = z.infer<typeof lessonUpdateSchema>;

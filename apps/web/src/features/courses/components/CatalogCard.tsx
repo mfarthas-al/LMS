@@ -117,7 +117,7 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
           {enrolled ? (
             <span className="text-sm font-medium text-emerald-700">Full access</span>
           ) : (
-            <span className="text-[15px] font-bold text-slate-900">{course.priceCents === 0 ? 'Free' : formatLkr(course.priceCents)}</span>
+            <span className="text-[15px] font-bold text-slate-900">{course.priceCents === 0 ? 'Free' : course.fromUnitPriceCents !== null && course.unitCount > 1 ? `from ${formatLkr(course.fromUnitPriceCents)} / unit` : formatLkr(course.priceCents)}</span>
           )}
           <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600">
             {actionLabel(course)}

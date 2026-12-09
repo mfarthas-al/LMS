@@ -72,7 +72,7 @@ export class VideoAccessService {
           title: l.title,
           isFreePreview: l.isFreePreview,
           hasVideo: !!l.youtubeVideoId,
-          locked: !(fullAccess || enrolledUnits.has(u.id) || l.isFreePreview),
+          locked: !(fullAccess || enrolledUnits.has(u.id) || u.priceCents === 0 || l.isFreePreview),
         })),
       })),
       access: access ?? 'locked',
@@ -83,7 +83,7 @@ export class VideoAccessService {
     const lesson = await this.loadLesson(lessonId);
     const access = await this.accessFor(actor, lesson);
     if (!access) {
-      throw new ForbiddenException({ code: 'NOT_ENROLLED', message: 'Buy this course to watch this lesson.' });
+      throw new ForbiddenException({ code: 'NOT_ENROLLED', message: 'Buy this unit to watch this lesson.' });
     }
     if (!lesson.youtubeVideoId) {
       throw new NotFoundException({ code: 'NO_VIDEO', message: 'This lesson has no video yet.' });
@@ -159,6 +159,7 @@ export class VideoAccessService {
           select: {
             id: true,
             courseId: true,
+            priceCents: true,
             course: {
               select: { id: true, title: true, isPublished: true, teacherId: true, teacher: { select: { name: true } } },
             },
@@ -177,6 +178,7 @@ export class VideoAccessService {
     const course = lesson.unit.course;
     if (isAdminRole(actor.role) || course.teacherId === actor.id) return 'staff';
     if (actor.role !== 'STUDENT' || !course.isPublished) return null;
+    if (lesson.unit.priceCents === 0) return 'enrolled'; // free unit: open to every student
     const enrolled = await this.prisma.enrollment.count({
       where: {
         studentId: actor.id,

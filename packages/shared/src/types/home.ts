@@ -10,7 +10,10 @@ export interface HomeCourse {
   level: Level | null;
   /** A/L only. */
   stream: Stream | null;
+  /** All units together, after the discount. 0 = free course. */
   priceCents: number;
+  /** Cheapest paid unit ("from Rs. X per unit"); null when every unit is free. */
+  fromUnitPriceCents: number | null;
   teacher: { id: string; name: string };
   lessonCount: number;
   /** Students with active access. */
