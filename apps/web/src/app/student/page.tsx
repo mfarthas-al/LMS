@@ -120,7 +120,7 @@ export default function Page() {
 
         <MonthCalendar />
 
-        <section className="surface p-5">
+        <section className="rounded-3xl bg-[var(--sky-2)] p-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-bold tracking-tight text-brand-600">Payment activity</h2>
             <Link href="/student/payments" className="text-sm font-medium text-brand-600 hover:text-brand-700">

@@ -70,7 +70,7 @@ export function MonthCalendar({ full }: { full?: boolean }) {
   const isToday = (d: number) => d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
 
   return (
-    <div className={cn('surface', full ? 'p-6' : 'p-5')}>
+    <div className={cn(full ? 'surface p-6' : 'rounded-3xl bg-[var(--sky-2)] p-5')}>
       <div className="flex items-center justify-between">
         <button
           type="button"

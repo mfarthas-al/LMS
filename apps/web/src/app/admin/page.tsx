@@ -193,11 +193,11 @@ export default function Page() {
         {/* Shortcuts */}
         <aside>
           <SectionHeader title="Manage" />
-          <ul className="divide-y divide-slate-200/70 overflow-hidden surface">
+          <ul className="divide-y divide-white/70 overflow-hidden rounded-3xl bg-[var(--sky-2)]">
             {LINKS.map(({ href, icon: Icon, title, text }) => (
               <li key={href}>
-                <Link href={href} className="group flex items-start gap-3 px-5 py-4 transition hover:bg-slate-50/70">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                <Link href={href} className="group flex items-start gap-3 px-5 py-4 transition hover:bg-white/50">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-brand-600">
                     <Icon className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">

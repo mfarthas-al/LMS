@@ -161,10 +161,10 @@ export function SectionHeader({
 
 /** Key number with a small accent icon. Neutral surface; colour is reserved for the icon. */
 const STAT_TONES = {
-  brand: { tile: 'bg-white', bar: 'bg-coral', value: 'text-brand-600', icon: 'bg-brand-600 text-white' },
+  brand: { tile: 'bg-[var(--sky-2)]', bar: 'bg-coral', value: 'text-brand-600', icon: 'bg-brand-600 text-white' },
   amber: { tile: 'bg-[var(--sky-2)]', bar: 'bg-amber-500', value: 'text-brand-600', icon: 'bg-white text-amber-600' },
-  green: { tile: 'bg-white', bar: 'bg-emerald-500', value: 'text-brand-600', icon: 'bg-emerald-50 text-emerald-600' },
-  slate: { tile: 'bg-[var(--coral-soft)]', bar: 'bg-coral', value: 'text-coral-700', icon: 'bg-white text-coral' },
+  green: { tile: 'bg-[var(--sky-2)]', bar: 'bg-emerald-500', value: 'text-brand-600', icon: 'bg-white text-emerald-600' },
+  slate: { tile: 'bg-[var(--sky-2)]', bar: 'bg-coral', value: 'text-brand-600', icon: 'bg-white text-coral' },
 } as const;
 
 /** Tinted statistic tile: label top-left, coloured accent bar and large value at the bottom. */
@@ -183,7 +183,7 @@ export function StatCard({
 }) {
   const t = STAT_TONES[tone];
   return (
-    <div className={cn('flex min-h-[9.5rem] flex-col rounded-3xl p-6 ring-1 ring-inset ring-black/[0.05] transition hover:-translate-y-0.5', t.tile)}>
+    <div className={cn('flex min-h-[9.5rem] flex-col rounded-3xl p-6 transition hover:-translate-y-0.5', t.tile)}>
       <div className="flex items-start justify-between gap-3">
         <p className="max-w-[9rem] text-sm font-medium leading-snug text-slate-600">{label}</p>
         <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', t.icon)}>
@@ -215,11 +215,11 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center rounded-3xl bg-white px-6 py-14 text-center ring-1 ring-black/[0.05]',
+        'flex flex-col items-center rounded-3xl bg-[var(--sky-2)] px-6 py-14 text-center',
         className,
       )}
     >
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--coral-soft)] text-coral">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-coral">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
       <p className="mt-4 text-lg font-bold tracking-tight text-brand-600">{title}</p>
@@ -573,7 +573,7 @@ export function Toolbar({ children, className }: { children: ReactNode; classNam
   return (
     <div
       className={cn(
-        'mb-6 flex flex-col gap-3 rounded-full bg-white p-2 ring-1 ring-black/[0.05] max-sm:rounded-3xl sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
+        'mb-6 flex flex-col gap-3 rounded-full bg-[var(--sky-2)] p-2 max-sm:rounded-3xl sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
         className,
       )}
     >
@@ -605,7 +605,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-full border-0 bg-slate-50 pl-10 pr-9 text-[15px] outline-none ring-1 ring-black/[0.04] transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600/30 [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border-0 bg-white pl-10 pr-9 text-[15px] outline-none ring-1 ring-black/[0.04] transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600/30 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
