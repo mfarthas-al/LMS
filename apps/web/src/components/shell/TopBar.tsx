@@ -37,7 +37,7 @@ function Panel({ children, className }: { children: ReactNode; className?: strin
   return (
     <div
       className={cn(
-        'absolute right-0 top-full z-50 mt-2 animate-pop-in overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-overlay',
+        'absolute right-0 top-full z-50 mt-2 animate-pop-in overflow-hidden rounded-3xl border border-black/[0.06] bg-white shadow-overlay',
         className,
       )}
     >
@@ -70,7 +70,7 @@ export function TopBar() {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search your subject here…"
           aria-label="Search subjects"
-          className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-[15px] shadow-card outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10 [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 w-full rounded-full border border-black/[0.06] bg-white/85 pl-11 pr-4 text-[15px] shadow-pill outline-none backdrop-blur-md transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600/30 [&::-webkit-search-cancel-button]:hidden"
         />
       </form>
       <NotificationsMenu />
@@ -130,11 +130,11 @@ export function NotificationsMenu() {
         onClick={toggle}
         aria-expanded={open}
         aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
-        className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 lg:h-12 lg:w-12 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-card"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition hover:bg-black/[0.04] lg:h-12 lg:w-12 lg:border lg:border-black/[0.06] lg:bg-white/85 lg:shadow-pill lg:backdrop-blur-md"
       >
         <Bell className="h-5 w-5" aria-hidden />
         {unread > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white ring-2 ring-white lg:right-2 lg:top-2">
+          <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-coral px-1 text-[10px] font-semibold text-white ring-2 ring-white lg:right-2 lg:top-2">
             {unread}
           </span>
         )}
@@ -152,7 +152,7 @@ export function NotificationsMenu() {
               {items.map((a) => (
                 <li key={a.id}>
                   <Link href={`${base}/announcements`} className="flex gap-3 px-4 py-3 transition hover:bg-slate-50">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--coral-soft)] text-coral">
                       <Megaphone className="h-4 w-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export function NotificationsMenu() {
             </ul>
           ) : (
             <div className="flex flex-col items-center px-6 py-10 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                 <Bell className="h-5 w-5" aria-hidden />
               </span>
               <p className="mt-3 text-sm font-semibold">You’re all caught up</p>
@@ -204,15 +204,15 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
           'flex items-center gap-3 transition',
           compact
             ? 'rounded-full p-1 hover:bg-slate-100'
-            : 'h-12 rounded-2xl border border-slate-200 bg-white pl-1.5 pr-3 shadow-card hover:border-slate-300',
+            : 'h-12 rounded-full border border-black/[0.06] bg-white/85 pl-1.5 pr-3 shadow-pill backdrop-blur-md hover:border-black/20',
         )}
       >
         <Avatar name={user.name} size={compact ? 'sm' : 'md'} />
         {!compact && (
           <>
             <span className="max-w-[10rem] text-left">
-              <span className="block truncate text-sm font-semibold text-slate-900">{user.name}</span>
-              <span className="block truncate text-xs font-medium text-brand-600">{ROLE_LABEL[user.role]}</span>
+              <span className="block truncate text-sm font-semibold text-brand-600">{user.name}</span>
+              <span className="block truncate text-xs font-medium text-slate-500">{ROLE_LABEL[user.role]}</span>
             </span>
             <ChevronDown className={cn('h-4 w-4 text-slate-400 transition', open && 'rotate-180')} aria-hidden />
           </>
@@ -221,7 +221,7 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
       {open && (
         <Panel className="w-64">
           <div className="flex items-center gap-3 bg-hero px-4 py-4 text-white">
-            <Avatar name={user.name} className="bg-white/20 text-white ring-white/30" />
+            <Avatar name={user.name} className="bg-white text-brand-600" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{user.name}</p>
               <p className="truncate text-xs text-white/75">{user.email}</p>
@@ -230,7 +230,7 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
           <ul className="p-1.5">
             {items.map(({ href, label, icon: Icon }) => (
               <li key={href}>
-                <Link href={href} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
+                <Link href={href} className="flex items-center gap-3 rounded-full px-3 py-2 text-sm text-slate-700 hover:bg-[var(--sky)] hover:text-brand-600">
                   <Icon className="h-4 w-4 text-slate-400" aria-hidden />
                   {label}
                 </Link>
@@ -240,7 +240,7 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={logout}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                className="flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-red-600 hover:bg-red-50"
               >
                 <LogOut className="h-4 w-4" aria-hidden />
                 Sign out

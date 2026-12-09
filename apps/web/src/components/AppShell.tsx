@@ -28,6 +28,7 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { NotificationsMenu, ProfileMenu, TopBar } from '@/components/shell/TopBar';
 import { Avatar } from '@/components/ui';
+import { FloatingShapes } from '@/features/home/motion';
 import { ROLE_HOME, ROLE_LABEL } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
@@ -128,18 +129,19 @@ function ShellChrome({ children }: { children: ReactNode }) {
     .sort((a, b) => b.len - a.len)[0]?.href;
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:flex">
+    <div className="relative min-h-screen overflow-x-clip bg-[var(--sky)]">
+      <FloatingShapes variant="page" />
+      {/* Desktop sidebar: a floating white panel, like the home page cards */}
+      <aside className="fixed bottom-3 left-3 top-3 z-30 hidden w-64 overflow-hidden rounded-[2rem] bg-brand-600 text-white shadow-pill lg:flex">
         <SidebarContent groups={groups} active={active} />
       </aside>
 
       {/* Mobile / tablet top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-3 z-30 mx-3 mt-3 flex h-14 items-center justify-between rounded-full border border-black/[0.06] bg-white/85 pl-2 pr-2 shadow-pill backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="-ml-2 flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-black/[0.04]"
           aria-label="Open navigation"
         >
           <Menu className="h-5 w-5" />
@@ -154,12 +156,12 @@ function ShellChrome({ children }: { children: ReactNode }) {
       {/* Mobile drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <div className="absolute inset-0 animate-fade-in bg-slate-900/30" onClick={() => setDrawerOpen(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slide-in-left bg-white shadow-overlay">
+          <div className="absolute inset-0 animate-fade-in bg-brand-900/30 backdrop-blur-[2px]" onClick={() => setDrawerOpen(false)} />
+          <div className="absolute inset-y-2 left-2 flex w-72 max-w-[85vw] animate-slide-in-left overflow-hidden rounded-[2rem] bg-brand-600 text-white shadow-overlay">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-3.5 flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+              className="absolute right-3 top-3.5 flex h-9 w-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
               aria-label="Close navigation"
             >
               <X className="h-5 w-5" />
@@ -169,23 +171,26 @@ function ShellChrome({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="lg:pl-64">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-6">
+      <main className="relative z-10 lg:pl-[17.5rem]">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-6">
           <TopBar />
-          {children}
+          {/* Page sections rise in one after another, like the home page reveal. */}
+          <div key={pathname} className="motion-safe:[&>*:nth-child(2)]:[animation-delay:80ms] motion-safe:[&>*:nth-child(3)]:[animation-delay:160ms] motion-safe:[&>*:nth-child(n+4)]:[animation-delay:240ms] motion-safe:[&>*]:animate-rise">
+            {children}
+          </div>
         </div>
       </main>
     </div>
   );
 }
 
-function Brand({ href }: { href: string }) {
+function Brand({ href, light }: { href: string; light?: boolean }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-500/40">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white shadow-xs">
-        <GraduationCap className="h-[18px] w-[18px]" aria-hidden />
+    <Link href={href} className="flex items-center gap-2 rounded-full focus-visible:ring-2 focus-visible:ring-brand-500/40">
+      <span className={cn('flex h-8 w-8 items-center justify-center rounded-full', light ? 'bg-white text-brand-600' : 'bg-brand-600 text-white')}>
+        <GraduationCap className="h-[17px] w-[17px]" aria-hidden />
       </span>
-      <span className="text-[15px] font-semibold tracking-tight text-slate-900">LMS</span>
+      <span className={cn('text-[15px] font-bold tracking-tight', light ? 'text-white' : 'text-brand-600')}>LMS</span>
     </Link>
   );
 }
@@ -194,16 +199,18 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
   const { user, logout } = useAuth();
   if (!user) return null;
   return (
-    <div className="flex min-h-0 w-full flex-col">
-      <div className="flex h-16 shrink-0 items-center px-5">
-        <Brand href={ROLE_HOME[user.role]} />
+    <div className="relative flex min-h-0 w-full flex-col overflow-hidden">
+      <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full border-[18px] border-white/[0.06]" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full border-[14px] border-white/[0.05]" />
+      <div className="relative flex h-[4.5rem] shrink-0 items-center px-6">
+        <Brand href={ROLE_HOME[user.role]} light />
       </div>
 
-      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main">
+      <nav className="scrollbar-thin relative flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main">
         {groups.map((g, i) => (
           <div key={g.label ?? i}>
             {g.label && (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+              <p className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
                 {g.label}
               </p>
             )}
@@ -216,23 +223,21 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
                       href={n.href}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
-                        'group relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
+                        'group relative flex h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition',
                         isActive
-                          ? 'bg-brand-gradient text-white shadow-glow'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                          ? 'bg-white font-semibold text-brand-600'
+                          : 'text-white/75 hover:bg-white/10 hover:text-white',
                       )}
                     >
-                      {isActive && (
-                        <span className="absolute -left-3 top-1.5 h-7 w-[3px] rounded-r-full bg-brand-600" aria-hidden />
-                      )}
                       <n.icon
                         className={cn(
                           'h-[18px] w-[18px] shrink-0',
-                          isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600',
+                          isActive ? 'text-brand-600' : 'text-white/55 group-hover:text-white',
                         )}
                         aria-hidden
                       />
-                      {n.label}
+                      <span className="flex-1">{n.label}</span>
+                      {isActive && <span className="h-1.5 w-1.5 rounded-full bg-coral" aria-hidden />}
                     </Link>
                   </li>
                 );
@@ -242,17 +247,17 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-200 p-3">
-        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <Avatar name={user.name} />
+      <div className="relative shrink-0 p-3">
+        <div className="flex items-center gap-3 rounded-full bg-white/10 py-1.5 pl-1.5 pr-2">
+          <Avatar name={user.name} className="bg-white text-brand-600" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
-            <p className="truncate text-xs text-slate-500">{ROLE_LABEL[user.role]}</p>
+            <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+            <p className="truncate text-xs text-white/60">{ROLE_LABEL[user.role]}</p>
           </div>
           <button
             type="button"
             onClick={logout}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/70 transition hover:bg-coral hover:text-white"
             aria-label="Sign out"
             title="Sign out"
           >

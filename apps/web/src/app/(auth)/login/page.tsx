@@ -47,7 +47,7 @@ function LoginForm() {
 
   return (
     <Card>
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+      <h1 className="text-[2rem] leading-tight tracking-[-0.035em]">Welcome back</h1>
       <p className="mt-1 text-sm text-slate-600">Sign in to your account to continue.</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>

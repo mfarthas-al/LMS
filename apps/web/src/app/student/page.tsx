@@ -67,10 +67,10 @@ export default function Page() {
         <Alert>{error}</Alert>
 
         {/* My courses table */}
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
+        <section className="surface p-5 sm:p-7">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold tracking-tight">My subjects</h2>
+              <h2 className="text-2xl font-bold tracking-[-0.03em] text-brand-600">My subjects</h2>
               <p className="mt-0.5 text-sm text-slate-500">Subjects you have full access to.</p>
             </div>
             {courses && courses.length > 0 && (
@@ -109,7 +109,7 @@ export default function Page() {
       {/* Side column */}
       <aside className="space-y-8">
         <section>
-          <h2 className="mb-4 text-xl font-bold tracking-tight">Statistics</h2>
+          <h2 className="mb-4 text-2xl font-bold tracking-[-0.03em] text-brand-600">Statistics</h2>
           <div className="grid grid-cols-2 gap-4">
             <StatCard label="Enrolled subjects" value={courses ? courses.length : '–'} icon={BookOpen} tone="brand" />
             <StatCard label="Lessons unlocked" value={courses ? lessons : '–'} icon={PlayCircle} tone="amber" />
@@ -120,9 +120,9 @@ export default function Page() {
 
         <MonthCalendar />
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card">
+        <section className="rounded-3xl bg-[var(--sky-2)] p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold">Payment activity</h2>
+            <h2 className="text-lg font-bold tracking-tight text-brand-600">Payment activity</h2>
             <Link href="/student/payments" className="text-sm font-medium text-brand-600 hover:text-brand-700">
               View all
             </Link>

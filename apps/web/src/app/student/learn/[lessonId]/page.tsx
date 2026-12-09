@@ -85,7 +85,7 @@ export default function Page() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
                 <Lock className="h-5 w-5" aria-hidden />
               </span>
-              <p className="text-[15px] font-semibold">This lesson is part of the paid subject</p>
+              <p className="text-lg font-bold tracking-tight text-white">This lesson is part of the paid subject</p>
               <p className="max-w-sm text-sm text-white/65">Enroll in the subject to unlock every lesson.</p>
               <Link href={`/student/courses/${course.id}`} className={buttonClass('secondary', 'md', 'mt-2 border-transparent')}>
                 Enroll in this subject
@@ -130,8 +130,8 @@ export default function Page() {
 
         {/* Notes */}
         {lesson.description && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <section className="surface p-6">
+            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-brand-600">
               <FileText className="h-4 w-4 text-slate-400" aria-hidden />
               Lesson notes
             </h2>
@@ -147,9 +147,9 @@ export default function Page() {
       </div>
 
       {/* Course outline */}
-      <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-8">
+      <aside className="overflow-hidden surface xl:sticky xl:top-8">
         <div className="border-b border-slate-200/70 px-5 py-4">
-          <p className="text-[15px] font-semibold">Units</p>
+          <p className="text-lg font-bold tracking-tight text-brand-600">Units</p>
           <p className="mt-0.5 text-xs text-slate-500">
             {flat.length} lessons · by {course.teacherName}
           </p>

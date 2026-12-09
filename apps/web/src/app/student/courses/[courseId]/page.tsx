@@ -93,7 +93,7 @@ export default function Page() {
       {backLink}
 
       {/* Hero */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      <section className="overflow-hidden surface">
         <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
@@ -148,7 +148,7 @@ export default function Page() {
           </div>
           <ol className="space-y-4">
             {course.units.map((u, ui) => (
-              <li key={u.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+              <li key={u.id} className="overflow-hidden surface">
                 <div className="flex items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-5 py-3.5">
                   <span className="flex h-7 shrink-0 items-center justify-center rounded-lg bg-white px-2 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
                     Unit {ui + 1}
@@ -210,7 +210,7 @@ export default function Page() {
           </ol>
 
           {/* Ratings & reviews (stored once the reviews API exists) */}
-          <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+          <div className="mt-10 surface p-6">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
               <div className="text-center sm:w-40 sm:border-r sm:border-slate-200/70 sm:pr-6">
                 <p className="text-4xl font-bold tracking-tight text-slate-300">–</p>
@@ -240,11 +240,11 @@ export default function Page() {
 
         {/* Enrolment card */}
         <aside className="space-y-4 xl:sticky xl:top-8">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+          <div className="surface p-6">
             {enrolled ? (
               <div className="flex items-center gap-2 text-emerald-700">
                 <CheckCircle2 className="h-5 w-5" aria-hidden />
-                <p className="text-[15px] font-semibold">You have every unit</p>
+                <p className="text-lg font-bold tracking-tight text-brand-600">You have every unit</p>
               </div>
             ) : free ? (
               <>

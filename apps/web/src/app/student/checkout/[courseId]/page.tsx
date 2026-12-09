@@ -239,7 +239,7 @@ export default function Page() {
           </div>
 
           {/* Order summary */}
-          <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-8">
+          <aside className="overflow-hidden surface xl:sticky xl:top-8">
             <CourseCover id={course.id} title={course.title} subject={course.subject} grade={course.grade} className="aspect-[16/8]" />
             <div className="p-5">
               <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate-500">{courseMeta(course) || 'Subject'}</p>
@@ -289,13 +289,13 @@ function Step({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-7">
+    <section className="surface p-6 sm:p-7">
       <div className="mb-5 flex items-center gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">
           {n}
         </span>
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+          <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-brand-600">
             {title}
             <Icon className="h-4 w-4 text-slate-400" aria-hidden />
           </h2>

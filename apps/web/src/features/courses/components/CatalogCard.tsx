@@ -61,7 +61,7 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+      className="group flex h-full flex-col overflow-hidden surface transition duration-200 hover:-translate-y-0.5 hover:shadow-raised hover:ring-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
     >
       <div className="relative">
         <CourseCover
@@ -77,11 +77,11 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
         <SaveButton saved={saved.isSaved(course.id)} onToggle={() => saved.toggle(course.id)} className="absolute right-3 top-3" />
       </div>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-6">
         {courseMeta(course) && (
-          <p className="truncate text-xs font-medium uppercase tracking-[0.06em] text-slate-500">{courseMeta(course)}</p>
+          <p className="eyebrow truncate">{courseMeta(course)}</p>
         )}
-        <h3 className="mt-1.5 line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-brand-700">
+        <h3 className="mt-1.5 line-clamp-2 text-lg font-bold leading-snug tracking-tight text-brand-600 group-hover:text-brand-500">
           {course.title}
         </h3>
         <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate-600">
@@ -117,11 +117,11 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
           {enrolled ? (
             <span className="text-sm font-medium text-emerald-700">Full access</span>
           ) : (
-            <span className="text-[15px] font-bold text-slate-900">{course.priceCents === 0 ? 'Free' : course.fromUnitPriceCents != null && course.unitCount > 1 ? `from ${formatLkr(course.fromUnitPriceCents)} / unit` : formatLkr(course.priceCents)}</span>
+            <span className="text-[15px] font-bold text-brand-600">{course.priceCents === 0 ? 'Free' : course.fromUnitPriceCents != null && course.unitCount > 1 ? `from ${formatLkr(course.fromUnitPriceCents)} / unit` : formatLkr(course.priceCents)}</span>
           )}
-          <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sky)] py-1 pl-3 pr-1 text-sm font-semibold text-brand-600">
             {actionLabel(course)}
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-coral text-white"><ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
           </span>
         </div>
       </div>

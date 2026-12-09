@@ -211,7 +211,7 @@ function CreateUserForm({
           <UserPlus className="h-4 w-4" aria-hidden />
         </span>
         <div>
-          <h2 className="text-[15px] font-semibold">Create an account</h2>
+          <h2 className="text-lg font-bold tracking-tight text-brand-600">Create an account</h2>
           <p className="mt-0.5 text-sm text-slate-500">
             A temporary password is generated. The person must change it at first sign-in.
           </p>

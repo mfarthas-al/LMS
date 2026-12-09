@@ -70,7 +70,7 @@ export default function Page() {
       <PageHeader title="Settings" description="Platform settings for payments and enrolment." />
       <form
         onSubmit={save}
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card"
+        className="overflow-hidden surface"
         noValidate
       >
         <div className="flex items-start gap-3 border-b border-slate-200/70 px-6 py-5 sm:px-7">
@@ -78,7 +78,7 @@ export default function Page() {
             <Landmark className="h-4 w-4" aria-hidden />
           </span>
           <div>
-            <h2 className="text-[15px] font-semibold">Bank account</h2>
+            <h2 className="text-lg font-bold tracking-tight text-brand-600">Bank account</h2>
             <p className="mt-0.5 text-sm text-slate-500">
               Students see these details on the “Pay by bank slip” page.
             </p>

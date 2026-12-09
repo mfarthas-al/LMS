@@ -99,7 +99,7 @@ export default function Page() {
           ))}
 
         {data && data.items.length > 0 && (
-          <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+          <ul className="divide-y divide-slate-200/70 overflow-hidden surface">
             {data.items.map((p) => (
               <PaymentRow
                 key={p.id}

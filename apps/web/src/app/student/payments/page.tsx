@@ -48,7 +48,7 @@ function Payments() {
           />
         )}
         {items && items.length > 0 && (
-          <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+          <ul className="divide-y divide-slate-200/70 overflow-hidden surface">
             {items.map((p) => (
               <li key={p.id} className="p-5 sm:px-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

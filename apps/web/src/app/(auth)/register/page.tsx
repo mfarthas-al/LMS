@@ -66,7 +66,7 @@ export default function Page() {
 
   return (
     <Card>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+      <h1 className="text-[2rem] leading-tight tracking-[-0.035em]">Create your account</h1>
       <p className="mt-1 text-sm text-slate-600">Start learning or teaching in a minute.</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
@@ -174,7 +174,7 @@ export default function Page() {
           hint="At least 8 characters, with a letter and a number."
           required
         />
-        <Button type="submit" size="lg" loading={loading} className="w-full">
+        <Button type="submit" variant="accent" size="lg" loading={loading} className="w-full">
           Create account
         </Button>
       </form>
