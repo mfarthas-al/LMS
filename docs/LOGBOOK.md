@@ -9,9 +9,19 @@ changed or deployed.
 
 ---
 
+## 2026-12-10 — App colours rebalanced to 60/30/10
+
+**Released 2026-12-10.** The first redesign (below) turned out mostly white, so the colours were
+rebalanced to the 60/30/10 rule: sky backgrounds and tiles (60%), solid ocean sidebar and dashboard
+banners (30%), coral main buttons (10%). White is kept for forms, tables and lesson text.
+
+- The previous "white cards" look is kept as git tag `design-v1-white-cards`; how to switch back is
+  in `docs/design-versions.md`. Before/after screenshots are in `docs/screenshots/`.
+
 ## 2026-12-10 — Home page look for every page
 
-On branch `feat/app-design`, **local only, not committed or released**.
+**Released 2026-12-10** together with the 60/30/10 colours above (tag `design-v1-white-cards` is
+this version on its own).
 
 - The client approved the home page design, so the whole app now uses it: sky background, ocean
   blue for structure and headings, coral for the main action and small accents, bold tight headings,
