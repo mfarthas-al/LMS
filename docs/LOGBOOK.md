@@ -11,7 +11,11 @@ changed or deployed.
 
 ## 2026-12-10 — Sell units one by one (client change)
 
-On branch `feat/unit-pricing`, **not released yet**.
+**Released 2026-12-10** (merge `e377c3e`, plus fix `3c69b80`). Render applied the database change by
+itself; existing courses now have their old price shared across their units (e.g. Combined Maths:
+3 units × Rs. 1,167). Checked live: unit prices on the home page, and the sign-in protection on
+catalog, checkout and slip upload. The signed-in flows (adding a priced unit, buying one unit or
+all units, approving) still need a test with real accounts.
 
 - A course is now a **subject package** (e.g. "O/L ICT — 2027 (Sinhala)"). Its **units are what
   students buy**, each with its own price. 0 means a free unit.
