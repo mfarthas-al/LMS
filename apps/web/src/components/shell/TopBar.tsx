@@ -68,8 +68,8 @@ export function TopBar() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search your course here…"
-          aria-label="Search courses"
+          placeholder="Search your subject here…"
+          aria-label="Search subjects"
           className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-[15px] shadow-card outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10 [&::-webkit-search-cancel-button]:hidden"
         />
       </form>

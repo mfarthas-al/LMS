@@ -59,7 +59,7 @@ export default function Page() {
 
   return (
     <>
-      <PageHeader title="Payments" description="Check each bank slip against the course price, then approve or reject." />
+      <PageHeader title="Payments" description="Check each bank slip against the subject price, then approve or reject." />
 
       <Toolbar>
         <Segmented
@@ -76,7 +76,7 @@ export default function Page() {
           label="Search payments"
           value={search}
           onChange={setSearch}
-          placeholder="Student, email, course or reference"
+          placeholder="Student, email, subject or reference"
         />
       </Toolbar>
 
@@ -91,7 +91,7 @@ export default function Page() {
         )}
         {data?.items.length === 0 &&
           (query ? (
-            <EmptyState icon={SearchX} title="No payments match" description="Try a different name, email, course or reference." />
+            <EmptyState icon={SearchX} title="No payments match" description="Try a different name, email, subject or reference." />
           ) : status === 'PENDING_REVIEW' ? (
             <EmptyState icon={CircleCheck} title="All caught up" description="No bank slips are waiting for review." />
           ) : (
@@ -140,7 +140,7 @@ function PaymentRow({
   const mismatch = p.slipAmountCents !== null && p.slipAmountCents !== p.amountCents;
 
   async function approve() {
-    if (!confirm(`Approve ${formatLkr(p.amountCents)} from ${p.student.name}? They get access to “${p.course.title}${p.unit ? ` · ${p.unit.title}` : ' · all units'}” immediately.`)) return;
+    if (!confirm(`Approve ${formatLkr(p.amountCents)} from ${p.student.name}? They get access to “${p.course.title}${p.unit ? ` · Unit ${p.unit.number} (${p.unit.title})` : ' · all units'}” immediately.`)) return;
     setBusy('approve');
     setError('');
     try {
@@ -180,12 +180,12 @@ function PaymentRow({
           <p className="truncate text-sm font-semibold text-slate-900">{p.student.name}</p>
           <p className="truncate text-xs text-slate-500">{p.student.email}</p>
           <p className="mt-1 truncate text-sm text-slate-700 md:hidden">
-            {p.course.title} · {p.unit ? p.unit.title : 'All units'}
+            {p.course.title} · {p.unit ? `Unit ${p.unit.number} · ${p.unit.title}` : 'All units'}
           </p>
         </div>
         <div className="hidden min-w-0 flex-1 md:block">
           <p className="truncate text-sm text-slate-700">{p.course.title}</p>
-          <p className="truncate text-xs text-slate-500">{p.unit ? p.unit.title : 'All units'}</p>
+          <p className="truncate text-xs text-slate-500">{p.unit ? `Unit ${p.unit.number} · ${p.unit.title}` : 'All units'}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 text-right">
           <span className={cn('text-sm font-semibold tabular-nums', mismatch && 'text-red-600')}>
@@ -207,7 +207,7 @@ function PaymentRow({
               <PaymentStatusBadge status={p.status} />
             </div>
             <dl className="divide-y divide-slate-200/70 rounded-xl border border-slate-200 bg-white text-sm">
-              <Detail label="Course price" value={<span className="font-semibold">{formatLkr(p.amountCents)}</span>} />
+              <Detail label="Subject price" value={<span className="font-semibold">{formatLkr(p.amountCents)}</span>} />
               <Detail
                 label="Slip amount"
                 value={
@@ -221,7 +221,7 @@ function PaymentRow({
               {p.reviewedBy && <Detail label="Reviewed by" value={`${p.reviewedBy.name}, ${formatDate(p.reviewedAt)}`} />}
               {p.rejectReason && <Detail label="Reason" value={p.rejectReason} />}
             </dl>
-            {mismatch && <Alert kind="warning">The amount on the slip doesn’t match the course price.</Alert>}
+            {mismatch && <Alert kind="warning">The amount on the slip doesn’t match the subject price.</Alert>}
             <Alert>{error}</Alert>
 
             {p.status === 'PENDING_REVIEW' &&

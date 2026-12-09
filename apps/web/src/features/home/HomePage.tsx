@@ -237,7 +237,7 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search a subject, grade or teacher"
-                aria-label="Search courses"
+                aria-label="Search subjects"
                 className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-slate-400"
               />
               <button type="submit" className="rounded-full bg-[var(--ocean)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--ocean-2)]">
@@ -364,7 +364,7 @@ function HeroArt() {
 
 function Stats({ stats }: { stats: HomeData['stats'] }) {
   const items = [
-    { n: stats.courses, label: 'Courses published' },
+    { n: stats.courses, label: 'Subjects published' },
     { n: stats.students, label: 'Students enrolled' },
     { n: stats.teachers, label: stats.teachers === 1 ? 'Teacher' : 'Teachers' },
   ];
@@ -547,7 +547,7 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
             </p>
             <h3 className={cn(display, 'mt-2 text-3xl font-medium text-white')}>{tab.key === 'OL' ? 'Ordinary Level' : STREAM_LABEL[tab.key as Stream]}</h3>
             <p className="mt-3 max-w-[15rem] text-sm text-white/70">
-              {tab.courses.length} {tab.courses.length === 1 ? 'course' : 'courses'}
+              {tab.courses.length} {tab.courses.length === 1 ? 'subject' : 'subjects'}
               {subjects.length > 0 && ` · ${subjects.join(', ')}`}
             </p>
           </div>
@@ -572,7 +572,7 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
                 </div>
                 <span className="hidden shrink-0 font-semibold sm:block">{c.priceCents === 0 ? 'Free' : c.fromUnitPriceCents != null ? `from ${formatLkr(c.fromUnitPriceCents)} / unit` : formatLkr(c.priceCents)}</span>
                 <Link href={courseHref(c.id)} className="shrink-0 px-2 text-sm font-semibold text-[var(--ocean)] underline decoration-[color:color-mix(in_srgb,var(--ocean)_30%,transparent)] decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
-                  View course
+                  View subject
                 </Link>
               </li>
             ))}
@@ -605,7 +605,7 @@ function Teachers({ teachers }: { teachers: HomeTeacher[] }) {
               <div className="flex shrink-0 gap-6 sm:gap-12">
                 <div>
                   <p className="text-xl font-semibold">{t.courseCount}</p>
-                  <p className="text-xs text-slate-500">{t.courseCount === 1 ? 'course' : 'courses'}</p>
+                  <p className="text-xs text-slate-500">{t.courseCount === 1 ? 'subject' : 'subjects'}</p>
                 </div>
                 <div>
                   <p className="text-xl font-semibold">{t.studentCount.toLocaleString('en-LK')}</p>
@@ -627,9 +627,9 @@ function Teachers({ teachers }: { teachers: HomeTeacher[] }) {
 /* ───────────────────────── How it works ───────────────────────── */
 
 const STEPS = [
-  { n: '1', color: 'text-[var(--ocean)]', title: 'Create your account', text: 'Sign up for free with your name and email. Tell us O/L or A/L, and your A/L stream, so we show the right courses first.' },
-  { n: '2', color: 'text-[var(--ocean)]', title: 'Choose a class', text: 'Watch a free class straight away, or enroll in a paid course and upload your bank slip. Your course unlocks once we approve it.' },
-  { n: '3', color: 'text-[var(--ocean)]', title: 'Learn anywhere', text: 'Study on your laptop at home or on your Android phone on the bus. Same account, same courses.' },
+  { n: '1', color: 'text-[var(--ocean)]', title: 'Create your account', text: 'Sign up for free with your name and email. Tell us O/L or A/L, and your A/L stream, so we show the right subjects first.' },
+  { n: '2', color: 'text-[var(--ocean)]', title: 'Choose a class', text: 'Watch a free class straight away, or enroll in a paid subject and upload your bank slip. Your subject unlocks once we approve it.' },
+  { n: '3', color: 'text-[var(--ocean)]', title: 'Learn anywhere', text: 'Study on your laptop at home or on your Android phone on the bus. Same account, same subjects.' },
 ];
 
 function HowItWorks() {
@@ -667,7 +667,7 @@ function Features() {
           <div>
             <h3 className={cn(display, 'text-3xl font-medium text-white')}>Protected video lessons</h3>
             <p className="mt-3 text-[15px] leading-relaxed text-white/70">
-              Watch in a focused player with fullscreen, and rotate-to-fullscreen on phones. Every course is organised into units and lessons, so you always know what comes next.
+              Watch in a focused player with fullscreen, and rotate-to-fullscreen on phones. Every subject is organised into units and lessons, so you always know what comes next.
             </p>
           </div>
           <Image
@@ -691,13 +691,13 @@ function Features() {
         </div>
 
         <FeatureCard className="bg-white ring-1 ring-black/[0.05]" icon={<span className="flex gap-1.5"><Laptop className="h-6 w-6" /><Smartphone className="h-6 w-6" /></span>} title="Web and Android">
-          Learn on a laptop at home or on your phone on the bus. Same account, same courses.
+          Learn on a laptop at home or on your phone on the bus. Same account, same subjects.
         </FeatureCard>
         <FeatureCard className="bg-[var(--coral-soft)]" icon={<Landmark className="h-6 w-6 text-[var(--coral)]" />} title="Pay by bank slip">
-          Deposit or transfer the fee, upload your slip, and your course unlocks as soon as it’s approved.
+          Deposit or transfer the fee, upload your slip, and your subject unlocks as soon as it’s approved.
         </FeatureCard>
         <FeatureCard className="bg-[var(--sky-2)]" icon={<Layers className="h-6 w-6 text-[var(--ocean)]" />} title="Units and lessons">
-          Every course is split into clear units and lessons, with free preview lessons before you buy.
+          Every subject is split into clear units and lessons, with free preview lessons before you buy.
         </FeatureCard>
       </Reveal>
     </section>
@@ -719,19 +719,19 @@ function FeatureCard({ className, icon, title, children }: { className: string; 
 const FAQ = [
   {
     q: 'Can I watch the free classes without paying?',
-    a: 'Yes. Create a free account and every free class opens straight away. Paid courses also show free preview lessons before you enroll.',
+    a: 'Yes. Create a free account and every free class opens straight away. Paid subjects also show free preview lessons before you enroll.',
   },
   {
-    q: 'How do I pay for a course?',
-    a: 'Open the course, deposit or transfer the fee to the bank account shown, then upload a photo or PDF of your bank slip. Our team checks it and your course unlocks.',
+    q: 'How do I pay for a subject?',
+    a: 'Open the subject, deposit or transfer the fee to the bank account shown, then upload a photo or PDF of your bank slip. Our team checks it and your subject unlocks.',
   },
   {
     q: 'Can I study on my phone?',
-    a: 'Yes, in your phone’s browser or with our Android app. It is the same account and the same courses on every device.',
+    a: 'Yes, in your phone’s browser or with our Android app. It is the same account and the same subjects on every device.',
   },
   {
     q: 'Which languages are available?',
-    a: 'Courses are taught in Sinhala, Tamil or English. Each course shows its medium, so you can pick the one that suits you.',
+    a: 'Subjects are taught in Sinhala, Tamil or English. Each subject shows its medium, so you can pick the one that suits you.',
   },
   {
     q: 'What if my payment slip is rejected?',
@@ -783,7 +783,7 @@ function FinalCta() {
               Create a free account
             </Link>
             <Link href="/student/courses" className="px-2 py-3 text-sm font-semibold text-white underline decoration-white/40 decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
-              Browse courses
+              Browse subjects
             </Link>
           </div>
         </div>
@@ -798,7 +798,7 @@ function Footer() {
       title: 'Learn',
       links: [
         { href: '#free-classes', label: 'Free classes' },
-        { href: '#streams', label: 'Courses by stream' },
+        { href: '#streams', label: 'Subjects by stream' },
         { href: '#teachers', label: 'Teachers' },
       ],
     },

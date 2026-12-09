@@ -58,7 +58,7 @@ export default function Page() {
               )}
               <Link href="/student/courses" className={featured ? heroButton.secondary : heroButton.primary}>
                 <Compass className="h-4 w-4" aria-hidden />
-                Explore courses
+                Explore subjects
               </Link>
             </>
           }
@@ -70,8 +70,8 @@ export default function Page() {
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-7">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold tracking-tight">My courses</h2>
-              <p className="mt-0.5 text-sm text-slate-500">Courses you have full access to.</p>
+              <h2 className="text-xl font-bold tracking-tight">My subjects</h2>
+              <p className="mt-0.5 text-sm text-slate-500">Subjects you have full access to.</p>
             </div>
             {courses && courses.length > 0 && (
               <Link href="/student/my-courses" className={buttonClass('ghost', 'sm')}>
@@ -90,11 +90,11 @@ export default function Page() {
           {courses?.length === 0 && (
             <EmptyState
               icon={BookOpen}
-              title="No courses yet"
+              title="No subjects yet"
               description="Find a class, watch the free preview, and enroll when you’re ready."
               action={
                 <Link href="/student/courses" className={buttonClass('primary')}>
-                  Explore courses
+                  Explore subjects
                 </Link>
               }
               className="border-0 bg-slate-50"
@@ -111,9 +111,9 @@ export default function Page() {
         <section>
           <h2 className="mb-4 text-xl font-bold tracking-tight">Statistics</h2>
           <div className="grid grid-cols-2 gap-4">
-            <StatCard label="Enrolled courses" value={courses ? courses.length : '–'} icon={BookOpen} tone="brand" />
+            <StatCard label="Enrolled subjects" value={courses ? courses.length : '–'} icon={BookOpen} tone="brand" />
             <StatCard label="Lessons unlocked" value={courses ? lessons : '–'} icon={PlayCircle} tone="amber" />
-            <StatCard label="Saved courses" value={saved.ids.length} icon={Heart} tone="green" />
+            <StatCard label="Saved subjects" value={saved.ids.length} icon={Heart} tone="green" />
             <StatCard label="Payments in review" value={payments ? inReview : '–'} icon={Clock} tone="slate" />
           </div>
         </section>

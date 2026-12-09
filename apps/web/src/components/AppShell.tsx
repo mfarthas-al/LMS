@@ -40,7 +40,7 @@ const ADMIN_NAV: NavGroup[] = [
     label: 'Manage',
     items: [
       { href: '/admin/users', label: 'Users', icon: Users },
-      { href: '/admin/courses', label: 'Courses', icon: Library },
+      { href: '/admin/courses', label: 'Subjects', icon: Library },
       { href: '/admin/payments', label: 'Payments', icon: CreditCard },
       { href: '/admin/announcements', label: 'Announcements', icon: Megaphone },
     ],
@@ -63,7 +63,7 @@ const NAV: Record<Role, NavGroup[]> = {
       label: 'Learning',
       items: [
         { href: '/student/courses', label: 'Explore', icon: Compass, also: ['/student/checkout'] },
-        { href: '/student/my-courses', label: 'My courses', icon: BookOpen, also: ['/student/learn'] },
+        { href: '/student/my-courses', label: 'My subjects', icon: BookOpen, also: ['/student/learn'] },
         { href: '/student/saved', label: 'Saved', icon: Heart },
         { href: '/student/calendar', label: 'Calendar', icon: CalendarDays },
         { href: '/student/announcements', label: 'Announcements', icon: Megaphone },
@@ -83,7 +83,7 @@ const NAV: Record<Role, NavGroup[]> = {
     {
       label: 'Teaching',
       items: [
-        { href: '/teacher/courses', label: 'My courses', icon: Library },
+        { href: '/teacher/courses', label: 'My subjects', icon: Library },
         { href: '/teacher/students', label: 'My students', icon: GraduationCap },
         { href: '/teacher/announcements', label: 'Announcements', icon: Megaphone },
         { href: '/teacher/calendar', label: 'Calendar', icon: CalendarDays },

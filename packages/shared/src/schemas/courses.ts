@@ -14,13 +14,29 @@ const optionalText = (max: number) =>
 
 const title = z.string().trim().min(3, 'At least 3 characters').max(150, 'At most 150 characters');
 
+/**
+ * A title that starts with its own number, e.g. "Unit 1 — Algebra", "Lesson 3: Limits", "2. Graphs".
+ * Units and lessons are numbered automatically from their order, so typed numbers would go stale
+ * as soon as something is moved.
+ */
+export const TYPED_NUMBER = /^\s*(?:(?:unit|lesson|chapter|module)\s*(?:no\.?\s*)?[#-]?\s*\d+|\d+\s*[.):\-–—])(?:\s|[.:\-–—]|$)/i;
+
+const numberedTitle = (what: 'Units' | 'Lessons') =>
+  title.refine((v) => !TYPED_NUMBER.test(v), `Leave out the number — ${what.toLowerCase()} are numbered automatically`);
+
+const required = (label: string, max: number) =>
+  z.string({ error: `Enter the ${label}` }).trim().min(1, `Enter the ${label}`).max(max, `At most ${max} characters`);
+
+/**
+ * A subject (stored as a Course). It has no typed title: the name is built from subject, level,
+ * exam year and medium (see subjectName), so those four are required.
+ */
 const courseFields = {
-  title,
   description: optionalText(5000),
-  grade: optionalText(50),
-  subject: optionalText(80),
-  medium: z.enum(MEDIUMS).nullable().optional(),
-  level: z.enum(LEVELS).nullable().optional(),
+  grade: required('exam year', 50),
+  subject: required('subject', 80),
+  medium: z.enum(MEDIUMS, { error: 'Choose the medium' }),
+  level: z.enum(LEVELS, { error: 'Choose O/L or A/L' }),
   /** A/L only. The API clears it when the course is not A/L. */
   stream: z.enum(STREAMS).nullable().optional(),
   /** "Buy all units" discount. The course price itself is worked out from its unit prices. */
@@ -52,7 +68,7 @@ export const courseListQuerySchema = z.object({
 });
 
 /** A unit is what students buy: it has its own price (0 = free). */
-export const unitSchema = z.object({ title, priceCents });
+export const unitSchema = z.object({ title: numberedTitle('Units'), priceCents });
 export const unitUpdateSchema = unitSchema.partial();
 
 /** A YouTube link or bare ID → its video ID. Blank removes the video. */
@@ -71,7 +87,7 @@ export const youtubeLinkSchema = z
   });
 
 const lessonFields = {
-  title,
+  title: numberedTitle('Lessons'),
   description: optionalText(5000),
   youtubeUrl: youtubeLinkSchema.nullable().optional(),
   isFreePreview: z.boolean().optional(),

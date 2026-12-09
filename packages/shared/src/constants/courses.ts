@@ -33,6 +33,15 @@ export function levelStreamLabel(level: Level | null, stream: Stream | null): st
   return LEVEL_LABEL[level];
 }
 
+/**
+ * A subject's name, built from its fields so it never disagrees with them:
+ * "ICT · O/L 2027 · Sinhala". A level typed into the year ("A/L 2027") isn't repeated.
+ */
+export function subjectName(f: { subject: string; level: Level; grade: string; medium: Medium }): string {
+  const year = f.grade.trim().replace(/^(O\/L|A\/L)\s*/i, '').trim();
+  return [f.subject.trim(), [LEVEL_LABEL[f.level], year].filter(Boolean).join(' '), MEDIUM_LABEL[f.medium]].join(' · ');
+}
+
 /** Prices are stored in LKR cents. Upper bound: Rs. 1,000,000. */
 export const MAX_PRICE_CENTS = 100_000_000;
 

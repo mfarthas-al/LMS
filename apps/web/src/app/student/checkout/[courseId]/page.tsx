@@ -101,24 +101,24 @@ export default function Page() {
   const owed = unit ? unit.priceCents : course.viewer.buyAllCents;
   const remaining = course.units.filter((u) => u.viewer.status !== 'owned' && u.priceCents > 0);
   const remainingCents = remaining.reduce((n, u) => n + u.priceCents, 0);
-  const what = unit ? unit.title : `All ${remaining.length} unit${remaining.length === 1 ? '' : 's'}`;
+  const what = unit ? `Unit ${unit.number} · ${unit.title}` : `All ${remaining.length} unit${remaining.length === 1 ? '' : 's'}`;
 
   const blocked = unitId
     ? !unit
-      ? 'This unit wasn’t found. Go back to the course and pick a unit.'
+      ? 'This unit wasn’t found. Go back to the subject and pick a unit.'
       : unit.viewer.status === 'owned'
         ? 'You already have this unit.'
         : unit.viewer.status === 'pending'
           ? 'Your slip for this unit is already waiting for review.'
           : unit.priceCents === 0
-            ? 'This unit is free — open it from the course page.'
+            ? 'This unit is free — open it from the subject page.'
             : null
     : course.viewer.status === 'enrolled'
       ? 'You already have every unit of this course.'
       : course.viewer.status === 'pending' || course.units.some((u) => u.viewer.status === 'pending')
-        ? 'A slip for this course is already waiting for review. You can buy the rest once it’s checked.'
+        ? 'A slip for this subject is already waiting for review. You can buy the rest once it’s checked.'
         : owed === 0
-          ? 'This course is free — enroll from the course page.'
+          ? 'This subject is free — enroll from the subject page.'
           : null;
 
   return (
@@ -134,7 +134,7 @@ export default function Page() {
           </Link>
         }
         title="Pay by bank slip"
-        description={`Deposit or transfer the fee for ${unit ? `“${unit.title}”` : 'all the units'}, then upload your slip. An admin checks it and unlocks ${unit ? 'the unit' : 'them'}.`}
+        description={`Deposit or transfer the fee for ${unit ? `Unit ${unit.number} (“${unit.title}”)` : 'all the units'}, then upload your slip. An admin checks it and unlocks ${unit ? 'the unit' : 'them'}.`}
       />
 
       {blocked ? (
@@ -242,7 +242,7 @@ export default function Page() {
           <aside className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-8">
             <CourseCover id={course.id} title={course.title} subject={course.subject} grade={course.grade} className="aspect-[16/8]" />
             <div className="p-5">
-              <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate-500">{courseMeta(course) || 'Course'}</p>
+              <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate-500">{courseMeta(course) || 'Subject'}</p>
               <p className="mt-1 font-semibold leading-snug">{course.title}</p>
               <p className="mt-1 text-sm text-slate-500">by {course.teacher.name}</p>
               <div className="mt-5 space-y-2 border-t border-slate-200/70 pt-4 text-sm">

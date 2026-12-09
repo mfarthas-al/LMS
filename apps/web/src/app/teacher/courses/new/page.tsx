@@ -18,15 +18,15 @@ export default function Page() {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            My courses
+            My subjects
           </Link>
         }
-        title="New course"
+        title="New subject"
         description="It starts as a draft. You’ll add units and lessons next, then publish when it’s ready."
       />
       <Card>
         <CourseDetailsForm
-          submitLabel="Create course"
+          submitLabel="Create subject"
           onCancel={() => router.push('/teacher/courses')}
           onSubmit={async (input) => {
             const course = await coursesApi.create(input);

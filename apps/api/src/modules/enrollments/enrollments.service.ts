@@ -25,6 +25,7 @@ const listInclude = {
     select: {
       id: true,
       title: true,
+      position: true,
       priceCents: true,
       lessons: {
         orderBy: { position: 'asc' },
@@ -41,7 +42,7 @@ interface Viewer {
   units: Map<string, ViewerUnitState>;
 }
 
-const notFound = () => new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
+const notFound = () => new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Subject not found' });
 
 /**
  * Course catalogue for students and the single source of truth for who is enrolled.
@@ -103,6 +104,7 @@ export class EnrollmentsService {
       units: course.units.map((u) => ({
         id: u.id,
         title: u.title,
+        number: u.position,
         priceCents: u.priceCents,
         viewer: state.units.get(u.id)!,
         lessons: u.lessons.map((l) => ({
@@ -135,7 +137,7 @@ export class EnrollmentsService {
     const course = await this.prisma.course.findFirst({ where: { id: courseId, isPublished: true } });
     if (!course) throw notFound();
     if (course.priceCents > 0) {
-      throw new BadRequestException({ code: 'PAYMENT_REQUIRED', message: 'This course needs a payment.' });
+      throw new BadRequestException({ code: 'PAYMENT_REQUIRED', message: 'This subject needs a payment.' });
     }
     await this.prisma.enrollment.upsert({
       where: { studentId_courseId: { studentId: actor.id, courseId } },
@@ -181,7 +183,7 @@ export class EnrollmentsService {
   }
 
   assertCanBuy(enrolled: boolean) {
-    if (enrolled) throw new ConflictException({ code: 'ALREADY_ENROLLED', message: 'You already have this course.' });
+    if (enrolled) throw new ConflictException({ code: 'ALREADY_ENROLLED', message: 'You already have this subject.' });
   }
 
   // ---------- viewer state ----------

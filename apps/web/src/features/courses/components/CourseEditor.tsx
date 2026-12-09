@@ -59,7 +59,7 @@ function BackLink({ href }: { href: string }) {
       className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden />
-      All courses
+      All subjects
     </Link>
   );
 }
@@ -132,7 +132,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
 
   async function togglePublish() {
     if (!course) return;
-    if (course.isPublished && !confirm('Unpublish this course? It will be hidden from the course catalogue.')) return;
+    if (course.isPublished && !confirm('Unpublish this subject? It will be hidden from the subject catalogue.')) return;
     await run('publish', () => coursesApi.setPublished(course.id, !course.isPublished));
   }
 
@@ -149,10 +149,11 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
     }
   }
 
-  function move<T extends { id: string }>(list: T[], index: number, delta: -1 | 1): string[] {
+  /** The list's IDs with the item at `from` moved to `to` (both 0-based). */
+  function move<T extends { id: string }>(list: T[], from: number, to: number): string[] {
     const ids = list.map((x) => x.id);
-    const [id] = ids.splice(index, 1);
-    ids.splice(index + delta, 0, id!);
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id!);
     return ids;
   }
 
@@ -234,7 +235,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             <div className="flex items-start gap-2.5 rounded-xl bg-brand-50/70 px-4 py-3 text-sm text-brand-800 ring-1 ring-inset ring-brand-100">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <p>
-                You’re managing <span className="font-semibold">{course.teacher.name}</span>’s course as an admin. Every change
+                You’re managing <span className="font-semibold">{course.teacher.name}</span>’s subject as an admin. Every change
                 you make is recorded under your name in the History below.
               </p>
             </div>
@@ -243,13 +244,13 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
 
         {edit && !course.isPublished && videoCount === 0 && (
           <div className="border-t border-slate-200/70 px-6 py-4 sm:px-7">
-            <Alert kind="info">Add at least one lesson with a video, then publish so students can find this course.</Alert>
+            <Alert kind="info">Add at least one lesson with a video, then publish so students can find this subject.</Alert>
           </div>
         )}
 
         {editing?.kind === 'details' && (
           <div className="border-t border-slate-200/70 bg-slate-50/50 p-6 sm:p-7">
-            <h2 className="mb-4 text-[15px] font-semibold">Course details</h2>
+            <h2 className="mb-4 text-[15px] font-semibold">Subject details</h2>
             <CourseDetailsForm
               initial={course}
               teachers={course.canChangeTeacher ? teachers : undefined}
@@ -270,7 +271,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
       <section className="space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold">Course content</h2>
+            <h2 className="text-base font-semibold">Units</h2>
             <p className="mt-0.5 text-sm text-slate-500">
               {course.units.length} unit{course.units.length === 1 ? '' : 's'} · {lessonCount} lesson
               {lessonCount === 1 ? '' : 's'} · {videoCount} with video
@@ -301,8 +302,8 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             title={edit ? 'Add your first unit' : 'No content yet'}
             description={
               edit
-                ? 'Add the units you sell (e.g. “Unit 1 — Data Representation”), each with its price, then add lessons to each unit.'
-                : 'This course has no content yet.'
+                ? 'Add the units you sell (e.g. “Data Representation”), each with its price, then add lessons to each unit. Units and lessons are numbered automatically.'
+                : 'This subject has no content yet.'
             }
           />
         )}
@@ -318,7 +319,8 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             busy={busy}
             first={ui === 0}
             last={ui === course.units.length - 1}
-            onMove={(delta) => run(`unit-move-${unit.id}`, () => coursesApi.reorderUnits(course.id, move(course.units, ui, delta)))}
+            unitCount={course.units.length}
+            onMove={(to) => run(`unit-move-${unit.id}`, () => coursesApi.reorderUnits(course.id, move(course.units, ui, to)))}
             onSave={(input) => run(`unit-${unit.id}`, () => coursesApi.updateUnit(unit.id, input))}
             onDelete={() => {
               if (!confirm(`Delete “${unit.title}” and its ${unit.lessons.length} lesson(s)?`)) return;
@@ -332,8 +334,8 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
               setCourse(await coursesApi.updateLesson(lessonId, input));
               setEditing(null);
             }}
-            onMoveLesson={(li, delta) =>
-              run(`lesson-move-${unit.lessons[li]!.id}`, () => coursesApi.reorderLessons(unit.id, move(unit.lessons, li, delta)))
+            onMoveLesson={(li, to) =>
+              run(`lesson-move-${unit.lessons[li]!.id}`, () => coursesApi.reorderLessons(unit.id, move(unit.lessons, li, to)))
             }
             onDeleteLesson={(lesson) => {
               if (!confirm(`Delete lesson “${lesson.title}”?`)) return;
@@ -349,7 +351,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
           <History className="h-4 w-4 text-slate-400" aria-hidden />
           <h2 className="text-[15px] font-semibold">History</h2>
         </div>
-        <p className="mb-3 text-sm text-slate-500">Who created, edited and published this course, newest first.</p>
+        <p className="mb-3 text-sm text-slate-500">Who created, edited and published this subject, newest first.</p>
         {history ? (
           <ActivityFeed entries={history} showCourse={false} compact empty="No changes recorded yet." />
         ) : (
@@ -365,11 +367,11 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
                 <TriangleAlert className="h-4 w-4" aria-hidden />
               </span>
               <div>
-                <h2 className="text-[15px] font-semibold text-slate-900">Delete course</h2>
+                <h2 className="text-[15px] font-semibold text-slate-900">Delete subject</h2>
                 <p className="mt-0.5 text-sm text-slate-600">
                   {course.hasStudents
-                    ? 'Students have paid for this course, so it can’t be deleted. Unpublish it to hide it instead.'
-                    : 'Removes the course with all its units and lessons. Videos stay on YouTube.'}
+                    ? 'Students have paid for this subject, so it can’t be deleted. Unpublish it to hide it instead.'
+                    : 'Removes the subject with all its units and lessons. Videos stay on YouTube.'}
                 </p>
               </div>
             </div>
@@ -381,7 +383,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
               loading={busy === 'delete'}
               onClick={deleteCourse}
             >
-              Delete course
+              Delete subject
             </Button>
           </div>
         </section>
@@ -408,6 +410,7 @@ function UnitCard({
   busy,
   first,
   last,
+  unitCount,
   onMove,
   onSave,
   onDelete,
@@ -424,12 +427,14 @@ function UnitCard({
   busy: string | null;
   first: boolean;
   last: boolean;
-  onMove: (delta: -1 | 1) => Promise<boolean>;
+  unitCount: number;
+  /** Move to this 0-based position. */
+  onMove: (to: number) => Promise<boolean>;
   onSave: (input: UnitInput) => Promise<boolean>;
   onDelete: () => void;
   onAddLesson: Parameters<typeof LessonForm>[0]['onSubmit'];
   onUpdateLesson: (lessonId: string, input: Parameters<Parameters<typeof LessonForm>[0]['onSubmit']>[0]) => Promise<void>;
-  onMoveLesson: (index: number, delta: -1 | 1) => Promise<boolean>;
+  onMoveLesson: (index: number, to: number) => Promise<boolean>;
   onDeleteLesson: (lesson: ManagedLesson) => void;
 }) {
   const [playing, setPlaying] = useState<string | null>(null);
@@ -452,8 +457,8 @@ function UnitCard({
           </div>
         ) : (
           <>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
-              {index + 1}
+            <span className="flex h-8 shrink-0 items-center justify-center rounded-lg bg-white px-2.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+              Unit {index + 1}
             </span>
             <div className="min-w-[10rem] flex-1">
               <h3 className="break-words text-[15px] font-semibold">{unit.title}</h3>
@@ -464,8 +469,16 @@ function UnitCard({
             </div>
             {edit && (
               <div className="flex items-center gap-0.5">
-                <IconButton icon={ArrowUp} label="Move unit up" disabled={first || !!busy} onClick={() => onMove(-1)} />
-                <IconButton icon={ArrowDown} label="Move unit down" disabled={last || !!busy} onClick={() => onMove(1)} />
+                <PositionSelect
+                  label="Move unit to"
+                  noun="Unit"
+                  index={index}
+                  count={unitCount}
+                  disabled={!!busy}
+                  onChange={(to) => void onMove(to)}
+                />
+                <IconButton icon={ArrowUp} label="Move unit up" disabled={first || !!busy} onClick={() => onMove(index - 1)} />
+                <IconButton icon={ArrowDown} label="Move unit down" disabled={last || !!busy} onClick={() => onMove(index + 1)} />
                 <IconButton icon={Pencil} label="Edit unit name or price" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })} />
                 <IconButton
                   icon={Trash2}
@@ -494,8 +507,11 @@ function UnitCard({
           ) : (
             <li key={lesson.id} className="px-4 py-3 transition-colors hover:bg-slate-50/50 sm:px-5">
               <div className="flex items-center gap-3">
-                <span className="hidden w-5 shrink-0 text-center text-xs font-medium tabular-nums text-slate-400 sm:block">
-                  {li + 1}
+                <span
+                  className="w-6 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500"
+                  title={`Lesson ${li + 1}`}
+                >
+                  {index + 1}.{li + 1}
                 </span>
                 {lesson.youtubeVideoId ? (
                   <PlayableThumbnail
@@ -534,17 +550,25 @@ function UnitCard({
                 </div>
                 {edit && (
                   <div className="flex shrink-0 items-center gap-0.5">
+                    <PositionSelect
+                      label="Move lesson to"
+                      noun="Lesson"
+                      index={li}
+                      count={unit.lessons.length}
+                      disabled={!!busy}
+                      onChange={(to) => void onMoveLesson(li, to)}
+                    />
                     <IconButton
                       icon={ArrowUp}
                       label="Move lesson up"
                       disabled={li === 0 || !!busy}
-                      onClick={() => onMoveLesson(li, -1)}
+                      onClick={() => onMoveLesson(li, li - 1)}
                     />
                     <IconButton
                       icon={ArrowDown}
                       label="Move lesson down"
                       disabled={li === unit.lessons.length - 1 || !!busy}
-                      onClick={() => onMoveLesson(li, 1)}
+                      onClick={() => onMoveLesson(li, li + 1)}
                     />
                     <IconButton icon={Pencil} label="Edit lesson" onClick={() => setEditing({ kind: 'lesson', lessonId: lesson.id })} />
                     <IconButton
@@ -615,7 +639,8 @@ function UnitForm({
     <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
       <Field
         label="Unit title"
-        placeholder="e.g. Unit 1 — Data Representation"
+        placeholder="e.g. Data Representation"
+        hint="No need to type “Unit 1” — numbers are added automatically."
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         error={errors.title}
@@ -641,6 +666,41 @@ function UnitForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** "Move to position" picker: jump straight to any place in the list. */
+function PositionSelect({
+  label,
+  noun,
+  index,
+  count,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  noun: string;
+  index: number;
+  count: number;
+  disabled?: boolean;
+  onChange: (to: number) => void;
+}) {
+  if (count < 2) return null;
+  return (
+    <select
+      aria-label={label}
+      title={label}
+      value={index}
+      disabled={disabled}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="mr-1 h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30 disabled:opacity-40"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <option key={i} value={i}>
+          {i === index ? `${noun} ${i + 1}` : `Move to ${i + 1}`}
+        </option>
+      ))}
+    </select>
   );
 }
 

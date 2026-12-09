@@ -31,7 +31,7 @@ import { inspectSlip } from './slip-inspector';
 
 const rowInclude = {
   course: { select: { id: true, title: true } },
-  unit: { select: { id: true, title: true } },
+  unit: { select: { id: true, title: true, position: true } },
   student: { select: { id: true, name: true, email: true } },
   reviewedBy: { select: { id: true, name: true } },
 } satisfies Prisma.PaymentInclude;
@@ -126,7 +126,7 @@ export class ManualPaymentService {
       where: { id: input.courseId, isPublished: true },
       include: { units: { select: { id: true, title: true, priceCents: true } } },
     });
-    if (!course) throw new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
+    if (!course) throw new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Subject not found' });
     this.enrollments.assertCanBuy(await this.enrollments.isEnrolled(actor.id, course.id));
     const bought = await this.enrollments.ownedUnitIds(actor.id, course.id);
     const pending = await this.prisma.payment.findMany({
@@ -147,14 +147,14 @@ export class ManualPaymentService {
 
     const remaining = course.units.filter((u) => u.priceCents > 0 && !bought.has(u.id));
     if (course.units.length > 0 && remaining.length === 0 && course.units.some((u) => u.priceCents > 0)) {
-      throw new ConflictException({ code: 'ALREADY_ENROLLED', message: 'You already have every unit of this course.' });
+      throw new ConflictException({ code: 'ALREADY_ENROLLED', message: 'You already have every unit of this subject.' });
     }
     const amountCents = bundlePriceCents(remaining.map((u) => u.priceCents), course.discountPercent);
     if (amountCents === 0) {
-      throw new BadRequestException({ code: 'COURSE_FREE', message: 'This course is free — just enroll.' });
+      throw new BadRequestException({ code: 'COURSE_FREE', message: 'This subject is free — just enroll.' });
     }
     if (pending.length) {
-      throw new ConflictException({ code: 'PAYMENT_PENDING', message: 'A slip for this course is already waiting for review.' });
+      throw new ConflictException({ code: 'PAYMENT_PENDING', message: 'A slip for this subject is already waiting for review.' });
     }
     return { course, unit: null, amountCents };
   }
@@ -227,7 +227,7 @@ export class ManualPaymentService {
       if (p.unitId) {
         await this.enrollments.grantUnit(tx, p.studentId, p.unitId, p.id);
       } else {
-        if (!p.courseId) throw new BadRequestException({ code: 'NO_COURSE', message: 'Payment has no course' });
+        if (!p.courseId) throw new BadRequestException({ code: 'NO_COURSE', message: 'Payment has no subject' });
         await this.enrollments.grant(tx, p.studentId, p.courseId, p.id);
       }
       await this.audit.log(
@@ -286,7 +286,7 @@ function toStudent(p: Row): StudentPayment {
     reviewedAt: p.reviewedAt?.toISOString() ?? null,
     rejectReason: p.rejectReason,
     course: p.course ?? { id: '', title: '(deleted course)' },
-    unit: p.unit,
+    unit: p.unit ? { id: p.unit.id, title: p.unit.title, number: p.unit.position } : null,
   };
 }
 

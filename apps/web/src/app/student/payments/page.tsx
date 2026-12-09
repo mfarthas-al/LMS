@@ -25,7 +25,7 @@ function Payments() {
       <PageHeader title="Payments" description="Bank slips you’ve submitted and where each one stands." />
       <div className="space-y-5">
         {params.get('submitted') && (
-          <Alert kind="success">Slip submitted. You’ll get access to the course as soon as an admin approves it.</Alert>
+          <Alert kind="success">Slip submitted. You’ll get access to the subject as soon as an admin approves it.</Alert>
         )}
         <Alert>{error}</Alert>
         {!items && !error && (
@@ -39,10 +39,10 @@ function Payments() {
           <EmptyState
             icon={Receipt}
             title="No payments yet"
-            description="When you pay for a course by bank slip, you can follow its review here."
+            description="When you pay for a subject by bank slip, you can follow its review here."
             action={
               <Link href="/student/courses" className={buttonClass('primary')}>
-                Browse courses
+                Browse subjects
               </Link>
             }
           />
@@ -59,7 +59,7 @@ function Payments() {
                     >
                       {p.course.title}
                     </Link>
-                    <p className="text-sm text-slate-600">{p.unit ? p.unit.title : 'All units'}</p>
+                    <p className="text-sm text-slate-600">{p.unit ? `Unit ${p.unit.number} · ${p.unit.title}` : 'All units'}</p>
                     <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:flex sm:flex-wrap">
                       <Meta label="Amount" value={formatLkr(p.slipAmountCents ?? p.amountCents)} />
                       <Meta label="Paid" value={formatDate(p.paidAt)} />
@@ -86,7 +86,7 @@ function Payments() {
                   <p className="mt-3 text-sm text-emerald-700">
                     Approved — the course is in{' '}
                     <Link href="/student/my-courses" className="font-semibold underline underline-offset-2">
-                      My courses
+                      My subjects
                     </Link>
                     .
                   </p>

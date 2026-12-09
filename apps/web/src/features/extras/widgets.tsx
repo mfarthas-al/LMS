@@ -42,8 +42,8 @@ export function SaveButton({ saved, onToggle, className }: { saved: boolean; onT
         onToggle();
       }}
       aria-pressed={saved}
-      aria-label={saved ? 'Remove from saved' : 'Save course'}
-      title={saved ? 'Remove from saved' : 'Save course'}
+      aria-label={saved ? 'Remove from saved' : 'Save subject'}
+      title={saved ? 'Remove from saved' : 'Save subject'}
       className={cn(
         'flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-raised ring-1 ring-black/5 backdrop-blur transition hover:scale-105',
         saved ? 'text-rose-500' : 'text-slate-500 hover:text-rose-500',

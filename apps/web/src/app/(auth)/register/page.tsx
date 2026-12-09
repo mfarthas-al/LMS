@@ -13,8 +13,8 @@ import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 
 const ROLE_OPTIONS: { value: SelfRegisterRole; title: string; text: string; icon: typeof BookOpen }[] = [
-  { value: 'STUDENT', title: 'Student', text: 'Join courses and learn', icon: BookOpen },
-  { value: 'TEACHER', title: 'Teacher', text: 'Publish your own courses', icon: Presentation },
+  { value: 'STUDENT', title: 'Student', text: 'Join subjects and learn', icon: BookOpen },
+  { value: 'TEACHER', title: 'Teacher', text: 'Publish your own subjects', icon: Presentation },
 ];
 
 export default function Page() {

@@ -42,13 +42,13 @@ export function courseMeta(course: Pick<CatalogCourse, 'grade' | 'subject' | 'me
 function actionLabel(course: CatalogCourse) {
   switch (course.viewer.status) {
     case 'enrolled':
-      return course.viewer.firstLessonId ? 'Continue learning' : 'View course';
+      return course.viewer.firstLessonId ? 'Continue learning' : 'View subject';
     case 'pending':
       return 'View status';
     case 'rejected':
       return 'Upload new slip';
     default:
-      return 'View course';
+      return 'View subject';
   }
 }
 

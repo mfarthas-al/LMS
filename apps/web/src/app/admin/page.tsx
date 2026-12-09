@@ -36,11 +36,11 @@ type Overview = {
 
 const LINKS: { href: string; icon: LucideIcon; title: string; text: string }[] = [
   { href: '/admin/users', icon: Users, title: 'Users', text: 'Create accounts, reset passwords and disable access.' },
-  { href: '/admin/courses', icon: BookOpen, title: 'Courses', text: 'Create, edit and publish courses for any teacher.' },
+  { href: '/admin/courses', icon: BookOpen, title: 'Subjects', text: 'Create, edit and publish subjects for any teacher.' },
   { href: '/admin/announcements', icon: Megaphone, title: 'Announcements', text: 'Post news and seminars for everyone.' },
   { href: '/admin/activity', icon: History, title: 'Activity', text: 'Who created, edited or published what.' },
-  { href: '/admin/payments', icon: CreditCard, title: 'Payments', text: 'Check bank slips and approve students for their courses.' },
-  { href: '/admin/settings', icon: Settings, title: 'Settings', text: 'The bank account students deposit course fees into.' },
+  { href: '/admin/payments', icon: CreditCard, title: 'Payments', text: 'Check bank slips and approve students for their subjects.' },
+  { href: '/admin/settings', icon: Settings, title: 'Settings', text: 'The bank account students deposit subject fees into.' },
 ];
 
 export default function Page() {
@@ -109,7 +109,7 @@ export default function Page() {
             <StatCard label="Students" value={data.students.toLocaleString()} icon={GraduationCap} />
             <StatCard label="Teachers" value={data.teachers.toLocaleString()} icon={Presentation} tone="slate" />
             <StatCard
-              label="Published courses"
+              label="Published subjects"
               value={data.published}
               icon={BookOpen}
               tone="green"
@@ -171,8 +171,8 @@ export default function Page() {
 
           <div className="mt-10">
             <SectionHeader
-              title="Recent course activity"
-              description="Who created, edited or published courses and lessons — admin or teacher."
+              title="Recent subject activity"
+              description="Who created, edited or published subjects and lessons — admin or teacher."
               actions={
                 <Link href="/admin/activity" className={buttonClass('ghost', 'sm')}>
                   View all
@@ -182,7 +182,7 @@ export default function Page() {
             />
             <div className="rounded-2xl border border-slate-200 bg-white px-5 py-1 shadow-card">
               {activity ? (
-                <ActivityFeed entries={activity} compact empty="No course changes yet." />
+                <ActivityFeed entries={activity} compact empty="No subject changes yet." />
               ) : (
                 <Skeleton className="my-4 h-24 rounded-xl" />
               )}

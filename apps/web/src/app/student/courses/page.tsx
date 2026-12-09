@@ -53,14 +53,14 @@ function Browse() {
   return (
     <>
       <PageHeader
-        title="Browse courses"
+        title="Browse subjects"
         description="Find a class, watch the free preview, and enroll when you’re ready."
       />
 
       {/* Search toolbar */}
       <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="relative block w-full sm:max-w-md">
-          <span className="sr-only">Search courses</span>
+          <span className="sr-only">Search subjects</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input
             type="search"
@@ -99,8 +99,8 @@ function Browse() {
         {data && data.items.length === 0 && (
           <EmptyState
             icon={SearchX}
-            title={query ? 'No courses match your search' : 'No courses yet'}
-            description={query ? 'Try a different subject, grade or teacher name.' : 'New courses will appear here once teachers publish them.'}
+            title={query ? 'No subjects match your search' : 'No subjects yet'}
+            description={query ? 'Try a different subject, grade or teacher name.' : 'New subjects will appear here once teachers publish them.'}
           />
         )}
         {data && data.items.length > 0 && (
@@ -112,7 +112,7 @@ function Browse() {
             ))}
           </ul>
         )}
-        {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="courses" />}
+        {data && <Pagination page={page} pages={pages} onChange={setPage} total={data.total} noun="subjects" />}
       </div>
     </>
   );
