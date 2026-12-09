@@ -16,3 +16,4 @@ export * from './schemas/activity';
 export * from './schemas/announcements';
 export * from './schemas/teacher';
 export * from './types/community';
+export * from './types/home';

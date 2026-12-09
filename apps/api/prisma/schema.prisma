@@ -54,6 +54,9 @@ model User {
   mustChangePassword Boolean      @default(false)
   passwordChangedAt  DateTime?
   lastLoginAt        DateTime?
+  /// Students: exam level "OL" / "AL", and the A/L stream (null for O/L). Chosen at sign-up.
+  level              String?
+  stream             String?
   /// Admin who created this account. Null for self-registered accounts and the seeded super admin.
   createdById        String?
   createdAt          DateTime     @default(now())
@@ -102,6 +105,10 @@ model Course {
   grade       String? // e.g. "Grade 11", "A/L 2027"
   subject     String?
   medium      String? // Sinhala / Tamil / English
+  /// Exam level: "OL" or "AL" (LEVELS in @lms/shared).
+  level       String?
+  /// A/L stream (STREAMS in @lms/shared), e.g. PHYSICAL_SCIENCE. Always null unless level is "AL".
+  stream      String?
   priceCents  Int // LKR cents
   isPublished Boolean   @default(false)
   /// First time the course was published. Unpublishing keeps it.
@@ -116,6 +123,7 @@ model Course {
 
   @@index([teacherId])
   @@index([isPublished])
+  @@index([level, stream])
 }
 
 model Unit {

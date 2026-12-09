@@ -27,6 +27,9 @@ type DemoCourse = {
   grade: string;
   subject: string;
   medium: 'SINHALA' | 'TAMIL' | 'ENGLISH';
+  level: 'OL' | 'AL';
+  /** A/L only. */
+  stream?: 'PHYSICAL_SCIENCE' | 'BIO_SCIENCE' | 'COMMERCE' | 'ARTS' | 'TECHNOLOGY';
   priceCents: number;
   units: { title: string; lessons: string[] }[];
 };
@@ -38,6 +41,7 @@ const COURSES: DemoCourse[] = [
       'A structured path through the full A/L Combined Mathematics syllabus: pure mathematics and applied mathematics, with worked past-paper questions in every unit.',
     grade: 'A/L 2027',
     subject: 'Combined Mathematics',
+    level: 'AL', stream: 'PHYSICAL_SCIENCE',
     medium: 'SINHALA',
     priceCents: 350000,
     units: [
@@ -51,6 +55,7 @@ const COURSES: DemoCourse[] = [
     description: 'Concept-first physics lessons with clear diagrams, practical examples and exam technique.',
     grade: 'A/L 2027',
     subject: 'Physics',
+    level: 'AL', stream: 'PHYSICAL_SCIENCE',
     medium: 'ENGLISH',
     priceCents: 300000,
     units: [
@@ -64,6 +69,7 @@ const COURSES: DemoCourse[] = [
     description: 'Everything you need for the chemistry section of O/L Science, explained step by step.',
     grade: 'Grade 11',
     subject: 'Science',
+    level: 'OL',
     medium: 'TAMIL',
     priceCents: 250000,
     units: [
@@ -76,6 +82,7 @@ const COURSES: DemoCourse[] = [
     description: 'A free starter course covering computer basics, the internet and safe online habits.',
     grade: 'Grade 10',
     subject: 'ICT',
+    level: 'OL',
     medium: 'ENGLISH',
     priceCents: 0,
     units: [{ title: 'Getting started', lessons: ['What is a computer?', 'Files and folders', 'Staying safe online'] }],
@@ -85,6 +92,7 @@ const COURSES: DemoCourse[] = [
     description: 'Essay structure, letters and comprehension practice for the O/L English paper.',
     grade: 'Grade 11',
     subject: 'English',
+    level: 'OL',
     medium: 'ENGLISH',
     priceCents: 200000,
     units: [
@@ -97,6 +105,7 @@ const COURSES: DemoCourse[] = [
     description: 'Detailed biology lessons with diagrams and model answers for structured and essay questions.',
     grade: 'A/L 2026',
     subject: 'Biology',
+    level: 'AL', stream: 'BIO_SCIENCE',
     medium: 'SINHALA',
     priceCents: 400000,
     units: [
@@ -115,8 +124,18 @@ async function main() {
     throw new Error(`DEMO_PASSWORD is too weak: ${strength.error.issues.map((i) => i.message).join(', ')}`);
   }
 
-  if (await prisma.user.findUnique({ where: { email: TEACHER_EMAIL } })) {
-    console.log('Demo data already exists — left unchanged.');
+  const existing = await prisma.user.findUnique({ where: { email: TEACHER_EMAIL } });
+  if (existing) {
+    // Older demo data has no level/stream: fill them in where still empty, change nothing else.
+    let filled = 0;
+    for (const c of COURSES) {
+      const res = await prisma.course.updateMany({
+        where: { teacherId: existing.id, title: c.title, level: null },
+        data: { level: c.level, stream: c.stream ?? null },
+      });
+      filled += res.count;
+    }
+    console.log(`Demo data already exists — left unchanged${filled ? ` (added level/stream to ${filled} courses)` : ''}.`);
     return;
   }
 
@@ -139,6 +158,8 @@ async function main() {
         grade: c.grade,
         subject: c.subject,
         medium: c.medium,
+        level: c.level,
+        stream: c.stream ?? null,
         priceCents: c.priceCents,
         isPublished: true,
         publishedAt: now,

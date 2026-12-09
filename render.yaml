@@ -8,9 +8,10 @@ services:
     region: singapore
     branch: main
     # Node version comes from .nvmrc (24). pnpm version from package.json "packageManager".
+    # --prod=false: NODE_ENV=production would otherwise skip devDependencies (prisma CLI, tsc, nest).
     buildCommand: >-
       npm install -g pnpm@9.15.0 &&
-      pnpm install --frozen-lockfile &&
+      pnpm install --frozen-lockfile --prod=false &&
       pnpm --filter @lms/api prisma:generate &&
       pnpm turbo run build --filter=@lms/api
     # Free plan has no pre-deploy step, so migrations run at start (they are a no-op when up to date).

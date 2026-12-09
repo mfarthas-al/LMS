@@ -1,4 +1,4 @@
-import type { Medium } from '../constants/courses';
+import type { Level, Medium, Stream } from '../constants/courses';
 
 export interface CourseSummary {
   id: string;
@@ -7,6 +7,9 @@ export interface CourseSummary {
   grade: string | null;
   subject: string | null;
   medium: Medium | null;
+  level: Level | null;
+  /** A/L only. */
+  stream: Stream | null;
   priceCents: number;
   isPublished: boolean;
   publishedAt: string | null;

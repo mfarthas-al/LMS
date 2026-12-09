@@ -1,4 +1,4 @@
-import type { Medium } from '../constants/courses';
+import type { Level, Medium, Stream } from '../constants/courses';
 import type { PaymentStatus } from '../constants/payments';
 
 /** Where the signed-in student stands with a course. */
@@ -17,6 +17,9 @@ export interface CatalogCourse {
   grade: string | null;
   subject: string | null;
   medium: Medium | null;
+  level: Level | null;
+  /** A/L only. */
+  stream: Stream | null;
   priceCents: number;
   teacher: { id: string; name: string };
   unitCount: number;

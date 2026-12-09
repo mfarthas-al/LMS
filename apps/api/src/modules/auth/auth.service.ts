@@ -53,6 +53,9 @@ export class AuthService {
           name: input.name,
           email: input.email,
           role: input.role,
+          // Students only; the schema already enforces "stream only for A/L".
+          level: input.role === 'STUDENT' ? (input.level ?? null) : null,
+          stream: input.role === 'STUDENT' && input.level === 'AL' ? (input.stream ?? null) : null,
           passwordHash,
           passwordChangedAt: new Date(),
           lastLoginAt: new Date(),
