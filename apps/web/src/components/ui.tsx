@@ -73,7 +73,7 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <div className={cn('rounded-2xl border border-slate-200 bg-white shadow-card', padded && 'p-6 sm:p-7', className)}>
+    <div className={cn('surface', padded && 'p-6 sm:p-8', className)}>
       {children}
     </div>
   );
@@ -96,15 +96,15 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn('rounded-2xl border border-slate-200 bg-white shadow-card', className)}>
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 px-5 py-4 sm:px-6">
+    <section className={cn('surface', className)}>
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-black/[0.05] px-6 py-5 sm:px-7">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
+          <h2 className="text-lg">{title}</h2>
           {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </header>
-      <div className={cn('px-5 py-4 sm:px-6', bodyClassName)}>{children}</div>
+      <div className={cn('px-6 py-5 sm:px-7', bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -128,9 +128,9 @@ export function PageHeader({
       {back && <div className="mb-4">{back}</div>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          {eyebrow && <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-brand-600">{eyebrow}</p>}
-          <h1 className="text-2xl font-semibold sm:text-[1.75rem] sm:leading-tight">{title}</h1>
-          {description && <p className="mt-1.5 max-w-2xl text-[15px] text-slate-500">{description}</p>}
+          {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
+          <h1 className="text-[2rem] leading-[1.08] sm:text-[2.6rem]">{title}</h1>
+          {description && <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -151,7 +151,7 @@ export function SectionHeader({
   return (
     <div className="mb-4 flex items-end justify-between gap-4">
       <div className="min-w-0">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-xl">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="shrink-0">{actions}</div>}
@@ -161,10 +161,10 @@ export function SectionHeader({
 
 /** Key number with a small accent icon. Neutral surface; colour is reserved for the icon. */
 const STAT_TONES = {
-  brand: { tile: 'bg-tile-blue', bar: 'bg-brand-500', value: 'text-brand-600', icon: 'bg-white/70 text-brand-600' },
-  amber: { tile: 'bg-tile-amber', bar: 'bg-amber-500', value: 'text-amber-600', icon: 'bg-white/70 text-amber-600' },
-  green: { tile: 'bg-tile-green', bar: 'bg-emerald-500', value: 'text-emerald-600', icon: 'bg-white/70 text-emerald-600' },
-  slate: { tile: 'bg-tile-rose', bar: 'bg-rose-500', value: 'text-rose-600', icon: 'bg-white/70 text-rose-600' },
+  brand: { tile: 'bg-white', bar: 'bg-coral', value: 'text-brand-600', icon: 'bg-brand-600 text-white' },
+  amber: { tile: 'bg-[var(--sky-2)]', bar: 'bg-amber-500', value: 'text-brand-600', icon: 'bg-white text-amber-600' },
+  green: { tile: 'bg-white', bar: 'bg-emerald-500', value: 'text-brand-600', icon: 'bg-emerald-50 text-emerald-600' },
+  slate: { tile: 'bg-[var(--coral-soft)]', bar: 'bg-coral', value: 'text-coral-700', icon: 'bg-white text-coral' },
 } as const;
 
 /** Tinted statistic tile: label top-left, coloured accent bar and large value at the bottom. */
@@ -183,16 +183,16 @@ export function StatCard({
 }) {
   const t = STAT_TONES[tone];
   return (
-    <div className={cn('flex min-h-[8.5rem] flex-col rounded-2xl p-5 ring-1 ring-inset ring-black/[0.03]', t.tile)}>
+    <div className={cn('flex min-h-[9.5rem] flex-col rounded-3xl p-6 ring-1 ring-inset ring-black/[0.05] transition hover:-translate-y-0.5', t.tile)}>
       <div className="flex items-start justify-between gap-3">
         <p className="max-w-[9rem] text-sm font-medium leading-snug text-slate-600">{label}</p>
-        <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', t.icon)}>
+        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', t.icon)}>
           <Icon className="h-4 w-4" aria-hidden />
         </span>
       </div>
       <div className="mt-auto flex items-end justify-between gap-3 pt-4">
         <span className={cn('h-6 w-1 rounded-full', t.bar)} aria-hidden />
-        <p className={cn('text-[2rem] font-bold leading-none tracking-tight tabular-nums', t.value)}>{value}</p>
+        <p className={cn('text-[2.6rem] font-bold leading-none tracking-[-0.035em] tabular-nums', t.value)}>{value}</p>
       </div>
       {hint && <p className="mt-2 text-right text-xs text-slate-500">{hint}</p>}
     </div>
@@ -215,14 +215,14 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-12 text-center',
+        'flex flex-col items-center rounded-3xl bg-white px-6 py-14 text-center ring-1 ring-black/[0.05]',
         className,
       )}
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--coral-soft)] text-coral">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
-      <p className="mt-4 text-[15px] font-semibold text-slate-900">{title}</p>
+      <p className="mt-4 text-lg font-bold tracking-tight text-brand-600">{title}</p>
       {description && <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -232,8 +232,8 @@ export function EmptyState({
 /* ───────────────────────── Form fields ───────────────────────── */
 
 const inputBase = cn(
-  'block w-full rounded-lg border bg-white px-3 text-[15px] text-slate-900 shadow-xs outline-none transition',
-  'placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10',
+  'block w-full rounded-xl border bg-white px-3.5 text-[15px] text-slate-900 outline-none transition',
+  'placeholder:text-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/10',
   'disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500',
 );
 
@@ -288,7 +288,7 @@ export function Field({ label, error, hint, className, icon: Icon, ...props }: F
           aria-describedby={describedBy}
           className={cn(
             inputBase,
-            'h-10',
+            'h-11',
             Icon && 'pl-9',
             error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10' : 'border-slate-200',
           )}
@@ -311,7 +311,7 @@ export function Select({ label, className, children, ...props }: SelectProps) {
         id={id}
         className={cn(
           inputBase,
-          'h-10 appearance-none border-slate-200 bg-[length:16px] bg-[right_0.65rem_center] bg-no-repeat pr-9',
+          'h-11 appearance-none border-slate-200 bg-[length:16px] bg-[right_0.65rem_center] bg-no-repeat pr-9',
           "bg-[url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='m6 9 6 6 6-6'/%3e%3c/svg%3e\")]",
         )}
         {...props}
@@ -391,10 +391,10 @@ export function Alert({
     <div
       role={kind === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex gap-2.5 rounded-xl border px-3.5 py-3 text-sm leading-relaxed',
+        'flex gap-2.5 rounded-2xl border px-4 py-3 text-sm leading-relaxed',
         kind === 'error' && 'border-red-200 bg-red-50 text-red-800',
         kind === 'success' && 'border-emerald-200 bg-emerald-50 text-emerald-800',
-        kind === 'info' && 'border-sky-200 bg-sky-50 text-sky-900',
+        kind === 'info' && 'border-brand-100 bg-white text-brand-700',
         kind === 'warning' && 'border-amber-200 bg-amber-50 text-amber-900',
       )}
     >
@@ -403,7 +403,7 @@ export function Alert({
           'mt-0.5 h-4 w-4 shrink-0',
           kind === 'error' && 'text-red-600',
           kind === 'success' && 'text-emerald-600',
-          kind === 'info' && 'text-sky-600',
+          kind === 'info' && 'text-coral',
           kind === 'warning' && 'text-amber-600',
         )}
         aria-hidden
@@ -419,7 +419,7 @@ export function Spinner({ label = 'Loading…', className }: { label?: string; c
       className={cn('flex min-h-[40vh] items-center justify-center gap-3 text-sm text-slate-500', className)}
       role="status"
     >
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-brand-600" aria-hidden />
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-coral" aria-hidden />
       {label}
     </div>
   );
@@ -435,7 +435,7 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div key={i} className="surface overflow-hidden">
           <Skeleton className="aspect-[16/9] rounded-none" />
           <div className="space-y-3 p-5">
             <Skeleton className="h-3 w-24" />
@@ -454,13 +454,13 @@ export function Badge({ tone = 'slate', dot, children }: { tone?: BadgeTone; dot
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
-        tone === 'slate' && 'border-slate-200 bg-slate-100 text-slate-700',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        tone === 'slate' && 'border-black/[0.06] bg-slate-50 text-slate-700',
         tone === 'green' && 'border-emerald-200 bg-emerald-50 text-emerald-700',
         tone === 'amber' && 'border-amber-200 bg-amber-50 text-amber-800',
         (tone === 'indigo' || tone === 'brand') && 'border-brand-200 bg-brand-50 text-brand-700',
         tone === 'red' && 'border-red-200 bg-red-50 text-red-700',
-        tone === 'blue' && 'border-sky-200 bg-sky-50 text-sky-800',
+        tone === 'blue' && 'border-brand-100 bg-brand-50 text-brand-700',
       )}
     >
       {dot && (
@@ -494,7 +494,7 @@ export function Avatar({ name, size = 'md', className }: { name: string; size?: 
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-700 ring-1 ring-inset ring-brand-100',
+        'inline-flex shrink-0 items-center justify-center rounded-full bg-brand-600 font-bold text-white',
         size === 'sm' && 'h-7 w-7 text-[11px]',
         size === 'md' && 'h-9 w-9 text-xs',
         size === 'lg' && 'h-12 w-12 text-sm',
@@ -554,7 +554,7 @@ export function Table({
   tableClassName?: string;
 }) {
   return (
-    <div className={cn('overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card', className)}>
+    <div className={cn('surface overflow-hidden', className)}>
       <div className="scrollbar-thin overflow-x-auto">
         <table className={cn('w-full text-left text-sm', tableClassName)}>{children}</table>
       </div>
@@ -573,7 +573,7 @@ export function Toolbar({ children, className }: { children: ReactNode; classNam
   return (
     <div
       className={cn(
-        'mb-6 flex flex-col gap-3 rounded-2xl bg-slate-100 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
+        'mb-6 flex flex-col gap-3 rounded-full bg-white p-2 ring-1 ring-black/[0.05] max-sm:rounded-3xl sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
         className,
       )}
     >
@@ -599,13 +599,13 @@ export function SearchInput({
   return (
     <label className={cn('relative block w-full sm:max-w-sm', className)}>
       <span className="sr-only">{label}</span>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-9 text-[15px] shadow-xs outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border-0 bg-slate-50 pl-10 pr-9 text-[15px] outline-none ring-1 ring-black/[0.04] transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600/30 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button

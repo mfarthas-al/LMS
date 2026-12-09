@@ -60,8 +60,8 @@ export function AnnouncementsPage() {
       />
       <div className="mx-auto max-w-3xl space-y-6">
         {canPost && (
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
-            <h2 className="mb-4 flex items-center gap-2 text-[15px] font-semibold">
+          <section className="surface p-5 sm:p-6">
+            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold tracking-tight text-brand-600">
               <Megaphone className="h-4 w-4 text-brand-600" aria-hidden />
               New announcement
             </h2>
@@ -97,7 +97,7 @@ export function AnnouncementsPage() {
         {data?.items.map((a) =>
           editingId === a.id ? (
             <section key={a.id} className="rounded-3xl border border-brand-200 bg-white p-5 shadow-card sm:p-6">
-              <h2 className="mb-4 text-[15px] font-semibold">Edit announcement</h2>
+              <h2 className="mb-4 text-lg font-bold tracking-tight text-brand-600">Edit announcement</h2>
               <AnnouncementForm
                 initial={a}
                 submitLabel="Save changes"
@@ -110,7 +110,7 @@ export function AnnouncementsPage() {
               />
             </section>
           ) : (
-            <article key={a.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-6">
+            <article key={a.id} className="surface p-5 sm:p-6">
               <header className="flex items-start gap-3">
                 <Avatar name={a.author.name} />
                 <div className="min-w-0 flex-1">

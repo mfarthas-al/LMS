@@ -70,7 +70,7 @@ export function MonthCalendar({ full }: { full?: boolean }) {
   const isToday = (d: number) => d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
 
   return (
-    <div className={cn('rounded-2xl border border-slate-200 bg-white shadow-card', full ? 'p-6' : 'p-5')}>
+    <div className={cn('surface', full ? 'p-6' : 'p-5')}>
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -104,7 +104,7 @@ export function MonthCalendar({ full }: { full?: boolean }) {
             className={cn(
               'flex items-center justify-center rounded-full text-sm tabular-nums',
               full ? 'h-14 rounded-xl border border-slate-100 sm:h-20 sm:items-start sm:justify-end sm:p-2' : 'mx-auto h-8 w-8',
-              d && isToday(d) && (full ? 'border-brand-300 bg-brand-50 font-semibold text-brand-700' : 'bg-brand-gradient font-semibold text-white shadow-glow'),
+              d && isToday(d) && (full ? 'border-brand-300 bg-brand-50 font-semibold text-brand-700' : 'bg-brand-600 font-semibold text-white shadow-glow'),
               d && !isToday(d) && 'text-slate-700',
               !d && 'border-transparent',
             )}

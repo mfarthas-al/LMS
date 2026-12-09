@@ -1,8 +1,12 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
+import { FloatingShapes } from '@/features/home/motion';
 import { cn } from '@/lib/utils';
 
-/** Signature gradient banner (light sky blue → deep blue) with optional 3D illustration. */
+/**
+ * Dashboard welcome banner in the home page style: a large white card with floating shapes, an
+ * ocean pill label, a big bold heading, and an ocean art panel with the 3D books on the right.
+ */
 export function HeroBanner({
   title,
   subtitle,
@@ -19,48 +23,62 @@ export function HeroBanner({
   className?: string;
 }) {
   return (
-    <section className={cn('relative isolate overflow-hidden rounded-3xl bg-hero text-white shadow-raised', className)}>
-      {/* Decorative rings and sparkles */}
-      <svg aria-hidden className="pointer-events-none absolute -left-16 -top-24 -z-10 h-72 w-72 text-white/15" viewBox="0 0 200 200" fill="none">
-        <circle cx="100" cy="100" r="90" stroke="currentColor" strokeWidth="1.5" />
-        <circle cx="100" cy="100" r="60" stroke="currentColor" strokeWidth="1" />
-      </svg>
-      <svg aria-hidden className="pointer-events-none absolute right-[30%] top-6 -z-10 h-10 w-10 text-white/40" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z" />
-      </svg>
-      <svg aria-hidden className="pointer-events-none absolute right-[24%] top-20 -z-10 h-5 w-5 text-white/30" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z" />
-      </svg>
-      <div className="pointer-events-none absolute -bottom-24 right-10 -z-10 h-64 w-64 rounded-full bg-sky-300/25 blur-3xl" aria-hidden />
-
-      <div className="flex min-h-[12rem] items-center gap-6 px-6 py-8 sm:px-10">
-        <div className="min-w-0 flex-1">
-          {eyebrow && <p className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-white/70">{eyebrow}</p>}
-          <h1 className="text-2xl font-bold leading-tight tracking-tight text-white sm:text-[2rem]">{title}</h1>
-          {subtitle && <p className="mt-2 max-w-lg text-[15px] text-white/85">{subtitle}</p>}
-          {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
+    <section className={cn('grid gap-4', illustration && 'md:grid-cols-[minmax(0,1fr)_15rem]', className)}>
+      <div className="relative isolate overflow-hidden rounded-[2rem] bg-white px-6 py-9 ring-1 ring-black/[0.05] sm:px-10 sm:py-11">
+        <FloatingShapes variant="hero" />
+        <div className="relative z-10">
+          {eyebrow && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white">
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-coral" />
+              {eyebrow}
+            </span>
+          )}
+          <h1 className="mt-5 max-w-2xl text-[2.1rem] leading-[1.06] tracking-[-0.035em] sm:text-[2.8rem]">{title}</h1>
+          {subtitle && <p className="mt-4 max-w-lg text-[17px] leading-relaxed text-slate-600">{subtitle}</p>}
+          {actions && <div className="mt-7 flex flex-wrap gap-3">{actions}</div>}
         </div>
-        {illustration && (
-          <div className="relative -my-8 hidden w-56 shrink-0 self-end md:block lg:w-64">
+      </div>
+      {illustration && (
+        <div aria-hidden className="group relative hidden items-center justify-center overflow-hidden rounded-[2rem] bg-brand-600 md:flex">
+          <span className="absolute -right-10 -top-10 h-36 w-36 rounded-full border-[16px] border-white/10" />
+          <span className="absolute bottom-6 left-6 h-3 w-10 -rotate-12 rounded-full bg-coral/90 motion-safe:animate-drift" />
+          <div className="relative w-full max-w-[11.5rem] transition duration-500 group-hover:-rotate-2 group-hover:scale-[1.03]">
             <Image
-              src="/illustrations/student-studying.webp"
+              src="/home/hero-books.webp"
               alt=""
-              width={720}
-              height={675}
+              width={900}
+              height={757}
               priority
-              className="animate-float drop-shadow-[0_18px_24px_rgba(15,30,80,0.35)]"
+              sizes="12rem"
+              className="relative z-10 w-full drop-shadow-[0_24px_24px_rgb(0_0_0/0.35)] motion-safe:animate-float"
+            />
+            <Image
+              src="/home/play-bubble.webp"
+              alt=""
+              width={320}
+              height={240}
+              sizes="4rem"
+              className="absolute -left-3 -top-3 z-20 w-14 -rotate-12 drop-shadow-lg motion-safe:animate-drift"
+            />
+            <Image
+              src="/home/notebook.webp"
+              alt=""
+              width={360}
+              height={241}
+              sizes="5rem"
+              className="absolute -bottom-3 -right-4 z-20 w-16 rotate-6 drop-shadow-lg motion-safe:animate-drift-slow"
             />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
 
-/** Button styles for use on the gradient banner. */
+/** Banner buttons: coral for the main action, white outline for the second one. */
 export const heroButton = {
   primary:
-    'inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-brand-700 shadow-raised transition hover:bg-brand-50',
+    'inline-flex h-12 items-center gap-2 rounded-full bg-coral px-6 text-sm font-semibold text-white shadow-coral transition hover:brightness-105 active:scale-[0.98]',
   secondary:
-    'inline-flex h-11 items-center gap-2 rounded-xl bg-white/15 px-5 text-sm font-semibold text-white ring-1 ring-inset ring-white/30 backdrop-blur transition hover:bg-white/25',
+    'inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand-600 ring-1 ring-inset ring-black/[0.08] transition hover:ring-black/20 active:scale-[0.98]',
 };

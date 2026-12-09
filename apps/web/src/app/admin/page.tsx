@@ -147,7 +147,7 @@ export default function Page() {
             <EmptyState icon={CircleCheck} title="All caught up" description="No bank slips are waiting for review." />
           )}
           {data && data.pending.length > 0 && (
-            <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+            <ul className="divide-y divide-slate-200/70 overflow-hidden surface">
               {data.pending.map((p) => (
                 <li key={p.id}>
                   <Link
@@ -180,7 +180,7 @@ export default function Page() {
                 </Link>
               }
             />
-            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-1 shadow-card">
+            <div className="surface px-5 py-1">
               {activity ? (
                 <ActivityFeed entries={activity} compact empty="No subject changes yet." />
               ) : (
@@ -193,7 +193,7 @@ export default function Page() {
         {/* Shortcuts */}
         <aside>
           <SectionHeader title="Manage" />
-          <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+          <ul className="divide-y divide-slate-200/70 overflow-hidden surface">
             {LINKS.map(({ href, icon: Icon, title, text }) => (
               <li key={href}>
                 <Link href={href} className="group flex items-start gap-3 px-5 py-4 transition hover:bg-slate-50/70">

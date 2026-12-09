@@ -50,7 +50,7 @@ export default function Page() {
 
   return (
     <Card>
-      <h1 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-[2rem] leading-tight tracking-[-0.035em]">
         {temporary ? 'Choose your own password' : 'Change password'}
       </h1>
       <p className="mt-1 text-sm text-slate-600">

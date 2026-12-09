@@ -162,7 +162,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
       <BackLink href={backHref} />
 
       {/* Header */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      <section className="overflow-hidden surface">
         <div className="flex flex-col gap-6 p-6 sm:p-7 md:flex-row md:items-start">
           <CourseCover
             id={course.id}
@@ -250,7 +250,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
 
         {editing?.kind === 'details' && (
           <div className="border-t border-slate-200/70 bg-slate-50/50 p-6 sm:p-7">
-            <h2 className="mb-4 text-[15px] font-semibold">Subject details</h2>
+            <h2 className="mb-4 text-lg font-bold tracking-tight text-brand-600">Subject details</h2>
             <CourseDetailsForm
               initial={course}
               teachers={course.canChangeTeacher ? teachers : undefined}
@@ -285,7 +285,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
         </div>
 
         {editing?.kind === 'new-unit' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+          <div className="surface p-5">
             <UnitForm
               submitLabel="Add unit"
               onCancel={() => setEditing(null)}
@@ -346,10 +346,10 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
       </section>
 
       {/* History: who created, edited and published this course */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+      <section className="surface p-6">
         <div className="mb-2 flex items-center gap-2">
           <History className="h-4 w-4 text-slate-400" aria-hidden />
-          <h2 className="text-[15px] font-semibold">History</h2>
+          <h2 className="text-lg font-bold tracking-tight text-brand-600">History</h2>
         </div>
         <p className="mb-3 text-sm text-slate-500">Who created, edited and published this subject, newest first.</p>
         {history ? (
@@ -442,7 +442,7 @@ function UnitCard({
   const adding = editing?.kind === 'new-lesson' && editing.unitId === unit.id;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div className="overflow-hidden surface">
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-4 py-3 sm:px-5">
         {renaming ? (
           <div className="flex-1">
@@ -461,7 +461,7 @@ function UnitCard({
               Unit {index + 1}
             </span>
             <div className="min-w-[10rem] flex-1">
-              <h3 className="break-words text-[15px] font-semibold">{unit.title}</h3>
+              <h3 className="break-words text-lg font-bold tracking-tight text-brand-600">{unit.title}</h3>
               <p className="text-xs text-slate-500">
                 {unit.lessons.length} lesson{unit.lessons.length === 1 ? '' : 's'} ·{' '}
                 <span className="font-semibold text-slate-700">{unit.priceCents === 0 ? 'Free' : formatLkr(unit.priceCents)}</span>

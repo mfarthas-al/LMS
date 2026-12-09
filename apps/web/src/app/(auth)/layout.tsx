@@ -1,6 +1,8 @@
 import { GraduationCap, MonitorSmartphone, PlayCircle, ShieldCheck } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { FloatingShapes } from '@/features/home/motion';
 
 const POINTS = [
   { icon: PlayCircle, title: 'Video lessons by unit', text: 'Structured subjects from experienced Sri Lankan teachers.' },
@@ -8,32 +10,55 @@ const POINTS = [
   { icon: ShieldCheck, title: 'Simple, secure payments', text: 'Pay by bank slip and get access once it’s approved.' },
 ];
 
-// Sign-in / sign-up / password pages.
+// Sign-in / sign-up / password pages, in the home page style: sky paper, an ocean panel with the
+// 3D books, and the form on a large white card.
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="relative flex min-h-screen gap-4 overflow-x-clip bg-[var(--sky)] p-3 sm:p-4">
+      <FloatingShapes variant="page" />
+
       {/* Brand panel (desktop) */}
-      <aside className="relative hidden w-[44%] max-w-xl flex-col justify-between overflow-hidden bg-brand-700 p-10 text-white lg:flex xl:p-12">
-        <svg aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[34rem] w-[34rem] text-white/[0.07]" viewBox="0 0 200 200" fill="none">
-          {[90, 72, 54, 36].map((r) => (
-            <circle key={r} cx="100" cy="100" r={r} stroke="currentColor" strokeWidth="1.2" />
-          ))}
-        </svg>
-        <Link href="/" className="relative flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
+      <aside className="relative z-10 hidden w-[42%] max-w-xl flex-col justify-between overflow-hidden rounded-[2rem] bg-brand-600 p-10 text-white lg:flex xl:p-12">
+        <span aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full border-[26px] border-white/[0.07] motion-safe:animate-drift-slow" />
+        <span aria-hidden className="pointer-events-none absolute right-10 top-24 h-4 w-12 -rotate-[25deg] rounded-full bg-coral/90 motion-safe:animate-drift" />
+        <Link href="/" className="relative flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-brand-600">
             <GraduationCap className="h-5 w-5" aria-hidden />
           </span>
-          <span className="text-lg font-semibold tracking-tight">LMS</span>
+          <span className="text-lg font-bold tracking-tight">LMS</span>
         </Link>
 
         <div className="relative">
-          <h2 className="max-w-sm text-3xl font-semibold leading-tight tracking-tight">
-            Learn from Sri Lanka’s best teachers.
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-white/80">
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-coral" />
+            O/L and A/L · Sinhala · Tamil · English
+          </p>
+          <h2 className="mt-4 max-w-sm text-[2.1rem] leading-[1.05] xl:text-[2.6rem] tracking-[-0.035em] text-white">
+            Learn from Sri Lanka’s <span className="underline decoration-coral decoration-[0.1em] underline-offset-[0.12em]">best teachers</span>.
           </h2>
-          <ul className="mt-10 space-y-6">
+          <div aria-hidden className="relative my-8 w-44">
+            <Image
+              src="/home/hero-books.webp"
+              alt=""
+              width={900}
+              height={757}
+              priority
+              sizes="11rem"
+              className="w-full drop-shadow-[0_24px_24px_rgb(0_0_0/0.35)] motion-safe:animate-float"
+            />
+            <Image
+              src="/home/play-bubble.webp"
+              alt=""
+              width={320}
+              height={240}
+              sizes="4rem"
+              className="absolute -left-4 -top-3 w-14 -rotate-12 drop-shadow-lg motion-safe:animate-drift"
+            />
+          </div>
+          <ul className="space-y-5">
             {POINTS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/15">
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <div>
@@ -49,17 +74,17 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Form */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="px-5 py-5 lg:hidden">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="px-2 py-3 lg:hidden">
           <Link href="/" className="inline-flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <GraduationCap className="h-[18px] w-[18px]" aria-hidden />
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white">
+              <GraduationCap className="h-[17px] w-[17px]" aria-hidden />
             </span>
-            <span className="text-base font-semibold tracking-tight">LMS</span>
+            <span className="text-base font-bold tracking-tight text-brand-600">LMS</span>
           </Link>
         </header>
-        <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-4 sm:items-center sm:px-6 sm:pt-0">
-          <div className="w-full max-w-[26rem] animate-fade-in">{children}</div>
+        <main className="flex flex-1 items-start justify-center pb-16 pt-4 sm:items-center sm:pt-0">
+          <div className="w-full max-w-[28rem] motion-safe:animate-rise">{children}</div>
         </main>
       </div>
     </div>

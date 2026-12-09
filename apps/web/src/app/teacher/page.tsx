@@ -41,8 +41,8 @@ export default function Page() {
   const firstName = user?.name.split(' ')[0];
 
   const steps = [
-    { done: (data?.total ?? 0) > 0, label: 'Create a subject', text: 'Title, subject, grade and price.' },
-    { done: units > 0, label: 'Add units', text: 'Group lessons into chapters.' },
+    { done: (data?.total ?? 0) > 0, label: 'Create a subject', text: 'Level, exam year, subject and medium.' },
+    { done: units > 0, label: 'Add units', text: 'Each unit has its own price.' },
     { done: lessons > 0, label: 'Add lessons', text: 'Paste an Unlisted YouTube link for each.' },
     { done: (data?.published ?? 0) > 0, label: 'Publish', text: 'Students can find and enroll.' },
   ];
@@ -125,7 +125,7 @@ export default function Page() {
             />
           )}
           {recent.length > 0 && (
-            <ul className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+            <ul className="divide-y divide-slate-200/70 overflow-hidden surface">
               {recent.map((c) => (
                 <li key={c.id}>
                   <Link
@@ -175,9 +175,9 @@ export default function Page() {
         </section>
 
         {/* Publishing checklist */}
-        <aside className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+        <aside className="surface p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[15px] font-semibold">Publishing checklist</h2>
+            <h2 className="text-lg font-bold tracking-tight text-brand-600">Publishing checklist</h2>
             <span className="text-xs font-medium text-slate-500">
               {stepsDone}/{steps.length}
             </span>

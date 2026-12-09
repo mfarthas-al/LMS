@@ -9,6 +9,23 @@ changed or deployed.
 
 ---
 
+## 2026-12-10 — Home page look for every page
+
+On branch `feat/app-design`, **local only, not committed or released**.
+
+- The client approved the home page design, so the whole app now uses it: sky background, ocean
+  blue for structure and headings, coral for the main action and small accents, bold tight headings,
+  large soft white cards (2rem corners, faint ring, no heavy shadows), round pill buttons and inputs.
+- Done at the design-system level (colours, corners, buttons, cards, inputs, badges, stat tiles,
+  empty states), so every page follows it.
+- Sidebar is a floating white panel with an ocean pill and coral dot for the current page; the top
+  search, bell and profile are frosted pills like the home menu.
+- Dashboards (student, teacher, admin) open with a home-style welcome card with floating shapes and
+  an ocean panel with the 3D books; main buttons are coral.
+- Sign-in and sign-up: sky page, ocean panel with the 3D art, form on a white card.
+- Page sections rise in gently when a page opens (off for people who turn on "reduce motion").
+- Teacher checklist text updated for subjects ("Level, exam year, subject and medium").
+
 ## 2026-12-10 — Features document (PDF)
 
 - `docs/LMS-features.pdf`: a 7-page, non-technical list of everything the platform does, for the
@@ -18,7 +35,7 @@ changed or deployed.
 
 ## 2026-12-10 — "Course" becomes "Subject", with an automatic name
 
-On branch `feat/auto-numbering`, **not released yet**.
+**Released 2026-12-10** (merge `984ba1d`).
 
 - The website now says **"Subject"** instead of "Course" everywhere students, teachers and admins
   read it: "New subject", "My subjects", "Browse subjects", "Units" (was "Course content"), help
@@ -36,7 +53,7 @@ On branch `feat/auto-numbering`, **not released yet**.
 
 ## 2026-12-10 — Automatic unit and lesson numbers
 
-On branch `feat/auto-numbering`, **not released yet**.
+**Released 2026-12-10** (merge `984ba1d`).
 
 - Units and lessons are **numbered automatically** from their order: "Unit 1", "Unit 2"…, and
   lessons as "1.1", "1.2"… Moving something renumbers everything straight away.

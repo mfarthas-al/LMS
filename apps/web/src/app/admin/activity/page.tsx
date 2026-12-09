@@ -94,7 +94,7 @@ export default function Page() {
 
         <Alert>{error}</Alert>
 
-        <section className="rounded-2xl border border-slate-200 bg-white px-5 py-2 shadow-card sm:px-6">
+        <section className="surface px-5 py-2 sm:px-6">
           {data ? (
             <ActivityFeed entries={data.items} empty="No activity matches these filters." />
           ) : (

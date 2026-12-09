@@ -36,7 +36,7 @@ export function ProfilePage() {
   if (!user) return null;
   return (
     <div className="space-y-8">
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
+      <section className="overflow-hidden surface">
         <div className="relative h-32 bg-hero sm:h-40">
           <svg aria-hidden className="absolute -right-10 -top-16 h-64 w-64 text-white/15" viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="90" stroke="currentColor" strokeWidth="1.5" />
@@ -48,7 +48,7 @@ export function ProfilePage() {
             <Avatar name={user.name} className="!h-full !w-full !text-2xl" />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-bold tracking-tight">{user.name}</h1>
+            <h1 className="truncate text-3xl tracking-[-0.035em]">{user.name}</h1>
             <p className="truncate text-sm text-slate-500">
               {ROLE_LABEL[user.role]} · {user.email}
             </p>
@@ -59,7 +59,7 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
+      <section className="surface p-6 sm:p-8">
         <SectionHeader title="Personal details" description="The details on your account." />
         <dl className="grid gap-4 sm:grid-cols-2">
           {[
@@ -97,8 +97,8 @@ export function CalendarPage() {
       <PageHeader title="Calendar" description="Seminars, live classes and important dates." />
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <MonthCalendar full />
-        <aside className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
-          <h2 className="text-[15px] font-semibold">Upcoming events</h2>
+        <aside className="surface p-6">
+          <h2 className="text-lg font-bold tracking-tight text-brand-600">Upcoming events</h2>
           <div className="mt-6 flex flex-col items-center text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-tile-blue text-brand-600">
               <CalendarDays className="h-5 w-5" aria-hidden />
@@ -172,15 +172,16 @@ export function InvitePage() {
   return (
     <>
       <PageHeader title="Invite a friend" description="Studying is better together. Share the platform with your classmates." />
-      <section className="relative isolate overflow-hidden rounded-3xl bg-hero p-6 text-white shadow-raised sm:p-10">
-        <div className="pointer-events-none absolute -right-20 -top-20 -z-10 h-72 w-72 rounded-full bg-white/10 blur-2xl" aria-hidden />
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+      <section className="relative isolate overflow-hidden rounded-[2rem] bg-hero p-6 text-white sm:p-10">
+        <span className="pointer-events-none absolute -right-16 -top-16 -z-10 h-56 w-56 rounded-full border-[20px] border-white/10" aria-hidden />
+        <span className="pointer-events-none absolute bottom-10 right-16 -z-10 h-4 w-12 -rotate-[25deg] rounded-full bg-coral/90 motion-safe:animate-drift" aria-hidden />
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25">
           <Share2 className="h-5 w-5" aria-hidden />
         </span>
         <h2 className="mt-5 text-2xl font-bold tracking-tight text-white">Share your invite link</h2>
         <p className="mt-2 max-w-lg text-white/85">Send this link to a friend. They can create a free account and watch free previews right away.</p>
         <div className="mt-6 flex max-w-xl flex-col gap-3 sm:flex-row">
-          <div className="flex h-12 min-w-0 flex-1 items-center rounded-xl bg-white/15 px-4 text-sm ring-1 ring-inset ring-white/25">
+          <div className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-white/15 px-5 text-sm ring-1 ring-inset ring-white/25">
             <span className="truncate">{link}</span>
           </div>
           <button
@@ -191,7 +192,7 @@ export function InvitePage() {
                 setTimeout(() => setCopied(false), 1500);
               });
             }}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-brand-700 shadow-raised hover:bg-brand-50"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-coral px-6 text-sm font-semibold text-white shadow-coral hover:brightness-105"
           >
             {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
             {copied ? 'Copied' : 'Copy link'}
@@ -237,7 +238,7 @@ export function HelpPage({ audience }: { audience: 'student' | 'teacher' }) {
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <ul className="space-y-3">
           {faq.map((f, i) => (
-            <li key={f.q} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+            <li key={f.q} className="overflow-hidden surface">
               <button
                 type="button"
                 onClick={() => setOpen(open === i ? null : i)}
@@ -255,7 +256,7 @@ export function HelpPage({ audience }: { audience: 'student' | 'teacher' }) {
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-card">
             {audience === 'teacher' ? <Presentation className="h-5 w-5" aria-hidden /> : <Info className="h-5 w-5" aria-hidden />}
           </span>
-          <h2 className="mt-4 text-[15px] font-semibold">Still need help?</h2>
+          <h2 className="mt-4 text-lg font-bold tracking-tight text-brand-600">Still need help?</h2>
           <p className="mt-1 text-sm text-slate-600">Contact your institute administrator — they can help with payments, access and your account.</p>
         </aside>
       </div>

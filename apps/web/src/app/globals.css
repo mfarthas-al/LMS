@@ -3,6 +3,15 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Home page palette, available to every page. */
+    --sky: #eaf4fb;
+    --sky-2: #d6eaf7;
+    --ocean: #0b4a6f;
+    --ocean-2: #0e5c89;
+    --coral: #ff6b5a;
+    --coral-soft: #ffe4e0;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
@@ -15,10 +24,10 @@
   h2,
   h3,
   h4 {
-    @apply tracking-tight text-slate-900;
+    @apply font-bold tracking-[-0.03em] text-brand-600;
   }
   ::selection {
-    @apply bg-brand-100 text-brand-900;
+    @apply bg-coral-100 text-brand-900;
   }
   :focus-visible {
     @apply outline-none;
@@ -26,6 +35,18 @@
 }
 
 @layer components {
+  /* Eyebrow label with the coral dot, as on the home page. */
+  .eyebrow {
+    @apply flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600;
+  }
+  .eyebrow::before {
+    content: '';
+    @apply h-1.5 w-1.5 shrink-0 rounded-full bg-coral;
+  }
+  /* White soft panel used across the app. */
+  .surface {
+    @apply rounded-3xl bg-white ring-1 ring-black/[0.05];
+  }
   /* Thin, unobtrusive scrollbars inside panels (course outline, tables). */
   .scrollbar-thin {
     scrollbar-width: thin;

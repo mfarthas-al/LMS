@@ -123,7 +123,7 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
               <li key={c.id}>
                 <Link
                   href={`${basePath}/${c.id}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20"
+                  className="group flex h-full flex-col overflow-hidden surface transition hover:-translate-y-0.5 hover:shadow-raised hover:ring-black/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20"
                 >
                   <div className="relative">
                     <CourseCover id={c.id} title={c.title} subject={c.subject} grade={c.grade} className="aspect-[16/8]" />
