@@ -42,6 +42,11 @@ changed or deployed.
 - Course editor: new Level field, plus a Stream field that only shows for A/L. "Grade / exam" is
   renamed "Exam year / batch".
 
+**Released**
+- Merged into `main` and pushed (merge `4a0b8f3`). The live API and website updated on their own and were
+  checked: the new home page, the 5 images, live numbers and teachers, and the O/L / A/L question
+  on sign-up all work. https://lms-beryl-theta.vercel.app
+
 **Tracking**
 - Requirement tracker for the home page: `docs/requirements/home-page.md` (done, partly done or
   missing, plus what we still need from the client).
