@@ -98,23 +98,27 @@ model Session {
 }
 
 model Course {
-  id          String    @id @default(cuid())
-  teacherId   String
-  title       String
-  description String?
-  grade       String? // e.g. "Grade 11", "A/L 2027"
-  subject     String?
-  medium      String? // Sinhala / Tamil / English
+  id              String    @id @default(cuid())
+  teacherId       String
+  title           String
+  description     String?
+  grade           String? // e.g. "Grade 11", "A/L 2027"
+  subject         String?
+  medium          String? // Sinhala / Tamil / English
   /// Exam level: "OL" or "AL" (LEVELS in @lms/shared).
-  level       String?
+  level           String?
   /// A/L stream (STREAMS in @lms/shared), e.g. PHYSICAL_SCIENCE. Always null unless level is "AL".
-  stream      String?
-  priceCents  Int // LKR cents
-  isPublished Boolean   @default(false)
+  stream          String?
+  /// Price of all units bought together (LKR cents), kept in sync by the API:
+  /// sum of unit prices minus discountPercent. Units are what students buy.
+  priceCents      Int
+  /// "Buy all units" discount, 0-90.
+  discountPercent Int       @default(0)
+  isPublished     Boolean   @default(false)
   /// First time the course was published. Unpublishing keeps it.
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id])
   units       Unit[]
@@ -131,7 +135,8 @@ model Unit {
   courseId   String
   title      String
   position   Int
-  priceCents Int? // optional: sell a single unit
+  /// What one unit costs (LKR cents). 0 = free for every signed-in student.
+  priceCents Int      @default(0)
   createdAt  DateTime @default(now())
 
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -190,6 +195,7 @@ model Enrollment {
   payment Payment? @relation(fields: [paymentId], references: [id])
 
   @@unique([studentId, courseId])
+  @@unique([studentId, unitId])
   @@index([studentId])
 }
 
@@ -227,6 +233,7 @@ model Payment {
 
   @@index([studentId])
   @@index([status])
+  @@index([unitId])
 }
 
 /// Append-only. Never updated or deleted by the application.

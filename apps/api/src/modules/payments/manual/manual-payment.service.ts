@@ -11,6 +11,7 @@ import type { Prisma } from '@prisma/client';
 import type { Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  bundlePriceCents,
   isAdminRole,
   SLIP_DAILY_LIMIT,
   type AdminPaymentListQuery,
@@ -30,6 +31,7 @@ import { inspectSlip } from './slip-inspector';
 
 const rowInclude = {
   course: { select: { id: true, title: true } },
+  unit: { select: { id: true, title: true } },
   student: { select: { id: true, name: true, email: true } },
   reviewedBy: { select: { id: true, name: true } },
 } satisfies Prisma.PaymentInclude;
@@ -43,7 +45,8 @@ const paymentNotFound = () => new NotFoundException({ code: 'PAYMENT_NOT_FOUND',
  *    dimensions and PDF contents (no scripts / attachments / encryption). Max SLIP_DAILY_LIMIT a day.
  *    One pending slip per course; the same file can't be submitted twice (SHA-256).
  * 2. Admin approves → SUCCESS + enrollment in one transaction, or rejects with a reason.
- * The amount owed always comes from the course price; the slip amount is what the student typed.
+ * A slip pays for one unit (unitId) or for every unit the student doesn't have yet ("buy all", with
+ * the course discount). The amount owed is always worked out here; the slip amount is what the student typed.
  */
 @Injectable()
 export class ManualPaymentService {
@@ -72,19 +75,7 @@ export class ManualPaymentService {
       );
     }
 
-    const course = await this.prisma.course.findFirst({ where: { id: input.courseId, isPublished: true } });
-    if (!course) throw new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
-    if (course.priceCents === 0) {
-      throw new BadRequestException({ code: 'COURSE_FREE', message: 'This course is free — just enroll.' });
-    }
-    this.enrollments.assertCanBuy(await this.enrollments.isEnrolled(actor.id, course.id));
-    const pending = await this.prisma.payment.count({
-      where: { studentId: actor.id, courseId: course.id, status: 'PENDING_REVIEW' },
-    });
-    if (pending) {
-      throw new ConflictException({ code: 'PAYMENT_PENDING', message: 'Your slip for this course is already waiting for review.' });
-    }
-
+    const { course, unit, amountCents } = await this.priceFor(actor, input);
     const sha = createHash('sha256').update(file.buffer).digest('hex');
     const key = `slips/${actor.id}/${randomBytes(16).toString('hex')}.${type.ext}`;
     await this.storage.put(key, file.buffer);
@@ -93,9 +84,10 @@ export class ManualPaymentService {
         data: {
           studentId: actor.id,
           courseId: course.id,
+          unitId: unit?.id ?? null,
           method: 'MANUAL',
           status: 'PENDING_REVIEW',
-          amountCents: course.priceCents,
+          amountCents,
           slipStorageKey: key,
           slipMimeType: type.mime,
           slipSizeBytes: file.size,
@@ -111,7 +103,7 @@ export class ManualPaymentService {
         actorId: actor.id,
         targetType: 'Payment',
         targetId: payment.id,
-        metadata: { courseId: course.id, amountCents: course.priceCents, slipAmountCents: input.amount },
+        metadata: { courseId: course.id, unitId: unit?.id ?? null, amountCents, slipAmountCents: input.amount },
         ip,
       });
       return toStudent(payment);
@@ -126,6 +118,45 @@ export class ManualPaymentService {
       }
       throw err;
     }
+  }
+
+  /** What this slip is for and what it costs, after checking the student can buy it now. */
+  private async priceFor(actor: RequestUser, input: SlipUploadInput) {
+    const course = await this.prisma.course.findFirst({
+      where: { id: input.courseId, isPublished: true },
+      include: { units: { select: { id: true, title: true, priceCents: true } } },
+    });
+    if (!course) throw new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
+    this.enrollments.assertCanBuy(await this.enrollments.isEnrolled(actor.id, course.id));
+    const bought = await this.enrollments.ownedUnitIds(actor.id, course.id);
+    const pending = await this.prisma.payment.findMany({
+      where: { studentId: actor.id, courseId: course.id, status: 'PENDING_REVIEW' },
+      select: { unitId: true },
+    });
+
+    if (input.unitId) {
+      const unit = course.units.find((u) => u.id === input.unitId);
+      if (!unit) throw new NotFoundException({ code: 'UNIT_NOT_FOUND', message: 'Unit not found' });
+      if (unit.priceCents === 0) throw new BadRequestException({ code: 'UNIT_FREE', message: 'This unit is free — just open it.' });
+      if (bought.has(unit.id)) throw new ConflictException({ code: 'ALREADY_ENROLLED', message: 'You already have this unit.' });
+      if (pending.some((p) => p.unitId === unit.id || p.unitId === null)) {
+        throw new ConflictException({ code: 'PAYMENT_PENDING', message: 'Your slip for this unit is already waiting for review.' });
+      }
+      return { course, unit, amountCents: unit.priceCents };
+    }
+
+    const remaining = course.units.filter((u) => u.priceCents > 0 && !bought.has(u.id));
+    if (course.units.length > 0 && remaining.length === 0 && course.units.some((u) => u.priceCents > 0)) {
+      throw new ConflictException({ code: 'ALREADY_ENROLLED', message: 'You already have every unit of this course.' });
+    }
+    const amountCents = bundlePriceCents(remaining.map((u) => u.priceCents), course.discountPercent);
+    if (amountCents === 0) {
+      throw new BadRequestException({ code: 'COURSE_FREE', message: 'This course is free — just enroll.' });
+    }
+    if (pending.length) {
+      throw new ConflictException({ code: 'PAYMENT_PENDING', message: 'A slip for this course is already waiting for review.' });
+    }
+    return { course, unit: null, amountCents };
   }
 
   async mine(actor: RequestUser): Promise<StudentPayment[]> {
@@ -164,6 +195,7 @@ export class ManualPaymentService {
               { student: { name: { contains: query.search, mode: 'insensitive' } } },
               { student: { email: { contains: query.search, mode: 'insensitive' } } },
               { course: { title: { contains: query.search, mode: 'insensitive' } } },
+              { unit: { title: { contains: query.search, mode: 'insensitive' } } },
               { slipReference: { contains: query.search, mode: 'insensitive' } },
             ],
           }
@@ -192,15 +224,19 @@ export class ManualPaymentService {
       });
       if (count === 0) throw await this.notReviewable(tx, paymentId);
       const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: rowInclude });
-      if (!p.courseId) throw new BadRequestException({ code: 'NO_COURSE', message: 'Payment has no course' });
-      await this.enrollments.grant(tx, p.studentId, p.courseId, p.id);
+      if (p.unitId) {
+        await this.enrollments.grantUnit(tx, p.studentId, p.unitId, p.id);
+      } else {
+        if (!p.courseId) throw new BadRequestException({ code: 'NO_COURSE', message: 'Payment has no course' });
+        await this.enrollments.grant(tx, p.studentId, p.courseId, p.id);
+      }
       await this.audit.log(
         {
           action: 'payment.approved',
           actorId: actor.id,
           targetType: 'Payment',
           targetId: p.id,
-          metadata: { studentId: p.studentId, courseId: p.courseId, amountCents: p.amountCents },
+          metadata: { studentId: p.studentId, courseId: p.courseId, unitId: p.unitId, amountCents: p.amountCents },
           ip,
         },
         tx,
@@ -250,6 +286,7 @@ function toStudent(p: Row): StudentPayment {
     reviewedAt: p.reviewedAt?.toISOString() ?? null,
     rejectReason: p.rejectReason,
     course: p.course ?? { id: '', title: '(deleted course)' },
+    unit: p.unit,
   };
 }
 

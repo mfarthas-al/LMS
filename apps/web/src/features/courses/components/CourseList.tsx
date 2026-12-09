@@ -169,7 +169,7 @@ function CourseListInner({ basePath, showTeacher }: { basePath: string; showTeac
                     <div className="mt-auto pt-5">
                       <div className="flex items-center justify-between border-t border-slate-200/70 pt-4">
                         <span className="text-[15px] font-semibold tabular-nums">
-                          {c.priceCents === 0 ? 'Free' : formatLkr(c.priceCents)}
+                          {c.priceCents === 0 ? 'Free' : `All units ${formatLkr(c.priceCents)}`}
                         </span>
                         <span className="text-sm font-medium text-brand-600">Manage →</span>
                       </div>

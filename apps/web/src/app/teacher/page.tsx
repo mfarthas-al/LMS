@@ -155,7 +155,7 @@ export default function Page() {
                           <Users className="h-3.5 w-3.5" aria-hidden />
                           {c.enrolledCount} student{c.enrolledCount === 1 ? '' : 's'}
                         </span>
-                        <span>{c.priceCents === 0 ? 'Free' : formatLkr(c.priceCents)}</span>
+                        <span>{c.priceCents === 0 ? 'Free' : `All units ${formatLkr(c.priceCents)}`}</span>
                       </p>
                     </div>
                     {c.isPublished ? (

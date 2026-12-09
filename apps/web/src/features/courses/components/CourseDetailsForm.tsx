@@ -19,7 +19,7 @@ import { Alert, Button, Field, Select, TextArea } from '@/components/ui';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 
 /** Rupees as typed ("2500", "2,500.50") → cents, or NaN. */
-function toCents(value: string): number {
+export function toCents(value: string): number {
   const n = Number(value.replace(/,/g, '').trim());
   return value.trim() === '' || !Number.isFinite(n) ? Number.NaN : Math.round(n * 100);
 }
@@ -27,7 +27,8 @@ function toCents(value: string): number {
 export type TeacherOption = { id: string; name: string; role: string };
 
 /**
- * Title, description, grade, subject, medium and price. Used for "New course" and "Edit details".
+ * The subject package: title, level, stream, year, subject, medium and the "buy all units" discount.
+ * Prices live on the units. Used for "New course" and "Edit details".
  * Pass `teachers` (admins) to also choose which teacher the course belongs to.
  */
 export function CourseDetailsForm({
@@ -51,7 +52,7 @@ export function CourseDetailsForm({
   const [medium, setMedium] = useState<Medium | ''>(initial?.medium ?? '');
   const [level, setLevel] = useState<Level | ''>(initial?.level ?? '');
   const [stream, setStream] = useState<Stream | ''>(initial?.stream ?? '');
-  const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
+  const [discount, setDiscount] = useState(initial ? String(initial.discountPercent) : '0');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -67,7 +68,7 @@ export function CourseDetailsForm({
       medium: medium || null,
       level: level || null,
       stream: level === 'AL' ? stream || null : null,
-      priceCents: toCents(price),
+      discountPercent: discount.trim() === '' ? Number.NaN : Number(discount.trim()),
       ...(teachers ? { teacherId: teacherId || undefined } : {}),
     });
     if (teachers && !teacherId) errors.teacherId = 'Choose the teacher this course belongs to';
@@ -118,7 +119,8 @@ export function CourseDetailsForm({
       )}
       <Field
         label="Course title"
-        placeholder="e.g. Combined Maths — 2027 A/L Theory"
+        hint="The subject package students see, e.g. the subject, year and medium. You sell its units one by one."
+        placeholder="e.g. O/L ICT — 2027 (Sinhala)"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         error={errors.title}
@@ -175,13 +177,13 @@ export function CourseDetailsForm({
         </Select>
       </div>
       <Field
-        label="Price (LKR)"
-        inputMode="decimal"
-        placeholder="e.g. 2500"
-        hint="What a student pays for the whole course. Enter 0 for a free course."
-        value={price}
-        onChange={(e) => setPrice(e.target.value)}
-        error={errors.priceCents}
+        label="“Buy all units” discount (%)"
+        inputMode="numeric"
+        placeholder="e.g. 10"
+        hint="Taken off when a student buys every unit together. Use 0 for no discount. Set each unit’s price when you add it."
+        value={discount}
+        onChange={(e) => setDiscount(e.target.value)}
+        error={errors.discountPercent}
         className="sm:max-w-xs"
         required
       />

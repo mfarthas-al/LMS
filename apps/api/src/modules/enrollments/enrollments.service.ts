@@ -1,29 +1,31 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type {
-  CatalogCourse,
-  CatalogCourseDetail,
-  CatalogQuery,
-  Medium,
-  Stream,
-  Level,
-  Paginated,
-  ViewerCourseState,
+import {
+  bundlePriceCents,
+  type CatalogCourse,
+  type CatalogCourseDetail,
+  type CatalogQuery,
+  type Medium,
+  type Stream,
+  type Level,
+  type Paginated,
+  type ViewerCourseState,
+  type ViewerUnitState,
 } from '@lms/shared';
+import { activeEnrollment, studentCountsByCourse } from '../../common/course-access';
 import type { RequestUser } from '../../common/types/request-user';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 
-const activeEnrollment = () => ({ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] });
 
 const listInclude = {
   teacher: { select: { id: true, name: true } },
-  _count: { select: { enrollments: { where: activeEnrollment() } } },
   units: {
     orderBy: { position: 'asc' },
     select: {
       id: true,
       title: true,
+      priceCents: true,
       lessons: {
         orderBy: { position: 'asc' },
         select: { id: true, title: true, isFreePreview: true, youtubeVideoId: true },
@@ -33,6 +35,11 @@ const listInclude = {
 } satisfies Prisma.CourseInclude;
 
 type CourseRow = Prisma.CourseGetPayload<{ include: typeof listInclude }>;
+
+interface Viewer {
+  course: ViewerCourseState;
+  units: Map<string, ViewerUnitState>;
+}
 
 const notFound = () => new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Course not found' });
 
@@ -71,9 +78,12 @@ export class EnrollmentsService {
         take: query.pageSize,
       }),
     ]);
-    const states = await this.viewerStates(actor, rows);
+    const [states, counts] = await Promise.all([
+      this.viewerStates(actor, rows),
+      studentCountsByCourse(this.prisma, rows.map((c) => c.id)),
+    ]);
     return {
-      items: rows.map((c) => toCatalog(c, states.get(c.id)!)),
+      items: rows.map((c) => toCatalog(c, states.get(c.id)!.course, counts.get(c.id) ?? 0)),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -83,12 +93,18 @@ export class EnrollmentsService {
   async course(actor: RequestUser, courseId: string): Promise<CatalogCourseDetail> {
     const course = await this.prisma.course.findFirst({ where: { id: courseId, isPublished: true }, include: listInclude });
     if (!course) throw notFound();
-    const state = (await this.viewerStates(actor, [course])).get(course.id)!;
+    const [states, counts] = await Promise.all([
+      this.viewerStates(actor, [course]),
+      studentCountsByCourse(this.prisma, [course.id]),
+    ]);
+    const state = states.get(course.id)!;
     return {
-      ...toCatalog(course, state),
+      ...toCatalog(course, state.course, counts.get(course.id) ?? 0),
       units: course.units.map((u) => ({
         id: u.id,
         title: u.title,
+        priceCents: u.priceCents,
+        viewer: state.units.get(u.id)!,
         lessons: u.lessons.map((l) => ({
           id: l.id,
           title: l.title,
@@ -99,15 +115,19 @@ export class EnrollmentsService {
     };
   }
 
-  /** The student's courses with active access. */
+  /** The student's courses: the whole course or at least one unit bought. */
   async myCourses(actor: RequestUser): Promise<CatalogCourse[]> {
+    const mine = { some: { studentId: actor.id, ...activeEnrollment() } };
     const rows = await this.prisma.course.findMany({
-      where: { enrollments: { some: { studentId: actor.id, ...activeEnrollment() } } },
+      where: { OR: [{ enrollments: mine }, { units: { some: { enrollments: mine } } }] },
       include: listInclude,
       orderBy: { title: 'asc' },
     });
-    const states = await this.viewerStates(actor, rows);
-    return rows.map((c) => toCatalog(c, states.get(c.id)!));
+    const [states, counts] = await Promise.all([
+      this.viewerStates(actor, rows),
+      studentCountsByCourse(this.prisma, rows.map((c) => c.id)),
+    ]);
+    return rows.map((c) => toCatalog(c, states.get(c.id)!.course, counts.get(c.id) ?? 0));
   }
 
   /** Free courses: enroll straight away. Paid courses go through a payment. */
@@ -131,7 +151,26 @@ export class EnrollmentsService {
     return n > 0;
   }
 
-  /** Grants access as part of a payment approval (same transaction). Lifetime access for now. */
+  /** Units of a course the student already has a paid enrollment for (not counting whole-course access). */
+  async ownedUnitIds(studentId: string, courseId: string): Promise<Set<string>> {
+    const rows = await this.prisma.enrollment.findMany({
+      where: { studentId, unit: { courseId }, ...activeEnrollment() },
+      select: { unitId: true },
+    });
+    return new Set(rows.map((r) => r.unitId).filter((id): id is string => !!id));
+  }
+
+  /** Grants one unit as part of a payment approval (same transaction). */
+  async grantUnit(tx: Prisma.TransactionClient, studentId: string, unitId: string, paymentId: string) {
+    const existing = await tx.enrollment.findUnique({ where: { studentId_unitId: { studentId, unitId } } });
+    if (existing) {
+      await tx.enrollment.update({ where: { id: existing.id }, data: { expiresAt: null, paymentId: existing.paymentId ?? paymentId } });
+    } else {
+      await tx.enrollment.create({ data: { studentId, unitId, paymentId } });
+    }
+  }
+
+  /** Grants the whole course (every unit, including ones added later) as part of a payment approval. Lifetime access for now. */
   async grant(tx: Prisma.TransactionClient, studentId: string, courseId: string, paymentId: string) {
     const existing = await tx.enrollment.findUnique({ where: { studentId_courseId: { studentId, courseId } } });
     if (existing) {
@@ -147,49 +186,87 @@ export class EnrollmentsService {
 
   // ---------- viewer state ----------
 
-  private async viewerStates(actor: RequestUser, courses: CourseRow[]): Promise<Map<string, ViewerCourseState>> {
+  /**
+   * What the viewer has, per course and per unit. A unit is owned when the student bought it,
+   * bought the whole course, or it is free (price 0). A course counts as "enrolled" once every unit is owned.
+   */
+  private async viewerStates(actor: RequestUser, courses: CourseRow[]): Promise<Map<string, Viewer>> {
     const ids = courses.map((c) => c.id);
     const isStudent = actor.role === 'STUDENT';
     const [enrollments, payments] = isStudent
       ? await Promise.all([
           this.prisma.enrollment.findMany({
-            where: { studentId: actor.id, courseId: { in: ids }, ...activeEnrollment() },
-            select: { courseId: true },
+            where: {
+              studentId: actor.id,
+              ...activeEnrollment(),
+              OR: [{ courseId: { in: ids } }, { unit: { courseId: { in: ids } } }],
+            },
+            select: { courseId: true, unitId: true },
           }),
           this.prisma.payment.findMany({
             where: { studentId: actor.id, courseId: { in: ids } },
             orderBy: { createdAt: 'desc' },
-            select: { courseId: true, status: true, rejectReason: true },
+            select: { courseId: true, unitId: true, status: true, rejectReason: true },
           }),
         ])
       : [[], []];
-    const enrolled = new Set(enrollments.map((e) => e.courseId));
+    const wholeCourse = new Set(enrollments.map((e) => e.courseId).filter(Boolean));
+    const boughtUnits = new Set(enrollments.map((e) => e.unitId).filter(Boolean));
+    // Latest payment per course ("buy all") and per unit.
     const latest = new Map<string, (typeof payments)[number]>();
-    for (const p of payments) if (p.courseId && !latest.has(p.courseId)) latest.set(p.courseId, p);
+    for (const p of payments) {
+      const key = p.unitId ? `u:${p.unitId}` : `c:${p.courseId}`;
+      if (!latest.has(key)) latest.set(key, p);
+    }
 
-    const out = new Map<string, ViewerCourseState>();
+    const out = new Map<string, Viewer>();
     for (const c of courses) {
-      const pay = latest.get(c.id);
-      const status: ViewerCourseState['status'] = enrolled.has(c.id)
+      const owns = (u: { id: string; priceCents: number }) =>
+        isStudent && (wholeCourse.has(c.id) || boughtUnits.has(u.id) || u.priceCents === 0);
+      const coursePay = latest.get(`c:${c.id}`);
+      const units = new Map<string, ViewerUnitState>();
+      for (const u of c.units) {
+        const pay = latest.get(`u:${u.id}`);
+        const status: ViewerUnitState['status'] = owns(u)
+          ? 'owned'
+          : pay?.status === 'PENDING_REVIEW' || coursePay?.status === 'PENDING_REVIEW'
+            ? 'pending'
+            : pay?.status === 'REJECTED'
+              ? 'rejected'
+              : 'none';
+        units.set(u.id, { status, rejectReason: status === 'rejected' ? (pay?.rejectReason ?? null) : null });
+      }
+
+      const owned = c.units.filter(owns);
+      const notOwned = c.units.filter((u) => !owns(u));
+      const allOwned = isStudent && (wholeCourse.has(c.id) || (c.units.length > 0 && notOwned.length === 0));
+      const status: ViewerCourseState['status'] = allOwned
         ? 'enrolled'
-        : pay?.status === 'PENDING_REVIEW'
+        : coursePay?.status === 'PENDING_REVIEW'
           ? 'pending'
-          : pay?.status === 'REJECTED'
+          : coursePay?.status === 'REJECTED'
             ? 'rejected'
             : 'none';
-      const lessons = c.units.flatMap((u) => u.lessons).filter((l) => l.youtubeVideoId);
-      const first = status === 'enrolled' ? lessons[0] : lessons.find((l) => l.isFreePreview);
+      const ownedIds = new Set(owned.map((u) => u.id));
+      const first =
+        c.units.flatMap((u) => u.lessons.filter((l) => l.youtubeVideoId && (ownedIds.has(u.id) || l.isFreePreview)))[0] ?? null;
       out.set(c.id, {
-        status,
-        rejectReason: status === 'rejected' ? (pay?.rejectReason ?? null) : null,
-        firstLessonId: first?.id ?? null,
+        course: {
+          status,
+          rejectReason: status === 'rejected' ? (coursePay?.rejectReason ?? null) : null,
+          firstLessonId: first?.id ?? null,
+          ownedUnitCount: owned.length,
+          buyAllCents: bundlePriceCents(notOwned.map((u) => u.priceCents), c.discountPercent),
+        },
+        units,
       });
     }
     return out;
   }
 }
 
-function toCatalog(c: CourseRow, viewer: ViewerCourseState): CatalogCourse {
+function toCatalog(c: CourseRow, viewer: ViewerCourseState, enrolledCount: number): CatalogCourse {
+  const paid = c.units.map((u) => u.priceCents).filter((p) => p > 0);
   return {
     id: c.id,
     title: c.title,
@@ -200,10 +277,13 @@ function toCatalog(c: CourseRow, viewer: ViewerCourseState): CatalogCourse {
     level: c.level as Level | null,
     stream: c.stream as Stream | null,
     priceCents: c.priceCents,
+    unitsTotalCents: c.units.reduce((n, u) => n + u.priceCents, 0),
+    discountPercent: c.discountPercent,
+    fromUnitPriceCents: paid.length ? Math.min(...paid) : null,
     teacher: c.teacher,
     unitCount: c.units.length,
     lessonCount: c.units.reduce((n, u) => n + u.lessons.length, 0),
-    enrolledCount: c._count.enrollments,
+    enrolledCount,
     viewer,
   };
 }

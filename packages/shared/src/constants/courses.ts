@@ -36,6 +36,19 @@ export function levelStreamLabel(level: Level | null, stream: Stream | null): st
 /** Prices are stored in LKR cents. Upper bound: Rs. 1,000,000. */
 export const MAX_PRICE_CENTS = 100_000_000;
 
+/** Highest "buy all units" discount a course can have. */
+export const MAX_DISCOUNT_PERCENT = 90;
+
+/**
+ * Price of several units bought together: their total minus the course's "buy all" discount,
+ * rounded to whole rupees. The API and the apps both use this, so the numbers always match.
+ */
+export function bundlePriceCents(unitPricesCents: number[], discountPercent: number): number {
+  const total = unitPricesCents.reduce((sum, p) => sum + p, 0);
+  const pct = Math.min(Math.max(Math.round(discountPercent), 0), MAX_DISCOUNT_PERCENT);
+  return Math.round((total * (100 - pct)) / 100 / 100) * 100;
+}
+
 /** "Rs. 2,500" / "Rs. 2,500.50" / "Free". */
 export function formatLkr(cents: number): string {
   if (cents === 0) return 'Free';

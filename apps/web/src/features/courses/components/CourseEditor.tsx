@@ -4,6 +4,7 @@ import {
   formatLkr,
   MEDIUM_LABEL,
   unitSchema,
+  type UnitInput,
   type ActivityEntry,
   type ManagedCourse,
   type ManagedLesson,
@@ -34,11 +35,11 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { Alert, Avatar, Badge, Button, EmptyState, Field, Skeleton } from '@/components/ui';
 import { ActivityFeed } from '@/features/admin/components/ActivityFeed';
 import { coursesApi } from '@/lib/api';
-import { apiErrors, validate } from '@/lib/forms';
+import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { CourseCover } from './CourseCover';
 import { useTeacherOptions } from '../hooks/useTeacherOptions';
-import { CourseDetailsForm } from './CourseDetailsForm';
+import { CourseDetailsForm, toCents } from './CourseDetailsForm';
 import { LessonForm } from './LessonForm';
 import { PlayableThumbnail, VideoEmbed } from './VideoPreview';
 
@@ -194,7 +195,13 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
               <Stat icon={Layers} label={`${course.units.length} unit${course.units.length === 1 ? '' : 's'}`} />
               <Stat icon={PlayCircle} label={`${lessonCount} lesson${lessonCount === 1 ? '' : 's'}`} />
               <Stat icon={Video} label={`${videoCount} with video`} />
-              <span className="font-semibold text-slate-900">{course.priceCents === 0 ? 'Free' : formatLkr(course.priceCents)}</span>
+              <span className="font-semibold text-slate-900">
+                {course.unitsTotalCents === 0
+                  ? 'Free'
+                  : course.discountPercent > 0
+                    ? `All units ${formatLkr(course.priceCents)} (${course.discountPercent}% off ${formatLkr(course.unitsTotalCents)})`
+                    : `All units ${formatLkr(course.priceCents)}`}
+              </span>
             </dl>
             {(!edit || actingForTeacher) && (
               <div className="mt-4 flex items-center gap-2 text-sm text-slate-600">
@@ -278,11 +285,11 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
 
         {editing?.kind === 'new-unit' && (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
-            <UnitTitleForm
+            <UnitForm
               submitLabel="Add unit"
               onCancel={() => setEditing(null)}
-              onSubmit={async (title) => {
-                if (await run('new-unit', () => coursesApi.addUnit(course.id, title))) setEditing(null);
+              onSubmit={async (input) => {
+                if (await run('new-unit', () => coursesApi.addUnit(course.id, input))) setEditing(null);
               }}
             />
           </div>
@@ -294,7 +301,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             title={edit ? 'Add your first unit' : 'No content yet'}
             description={
               edit
-                ? 'Split the course into units (e.g. months or chapters), then add lessons to each unit.'
+                ? 'Add the units you sell (e.g. “Unit 1 — Data Representation”), each with its price, then add lessons to each unit.'
                 : 'This course has no content yet.'
             }
           />
@@ -312,7 +319,7 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             first={ui === 0}
             last={ui === course.units.length - 1}
             onMove={(delta) => run(`unit-move-${unit.id}`, () => coursesApi.reorderUnits(course.id, move(course.units, ui, delta)))}
-            onRename={(title) => run(`unit-${unit.id}`, () => coursesApi.renameUnit(unit.id, title))}
+            onSave={(input) => run(`unit-${unit.id}`, () => coursesApi.updateUnit(unit.id, input))}
             onDelete={() => {
               if (!confirm(`Delete “${unit.title}” and its ${unit.lessons.length} lesson(s)?`)) return;
               void run(`unit-del-${unit.id}`, () => coursesApi.removeUnit(unit.id));
@@ -402,7 +409,7 @@ function UnitCard({
   first,
   last,
   onMove,
-  onRename,
+  onSave,
   onDelete,
   onAddLesson,
   onUpdateLesson,
@@ -418,7 +425,7 @@ function UnitCard({
   first: boolean;
   last: boolean;
   onMove: (delta: -1 | 1) => Promise<boolean>;
-  onRename: (title: string) => Promise<boolean>;
+  onSave: (input: UnitInput) => Promise<boolean>;
   onDelete: () => void;
   onAddLesson: Parameters<typeof LessonForm>[0]['onSubmit'];
   onUpdateLesson: (lessonId: string, input: Parameters<Parameters<typeof LessonForm>[0]['onSubmit']>[0]) => Promise<void>;
@@ -434,12 +441,12 @@ function UnitCard({
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-4 py-3 sm:px-5">
         {renaming ? (
           <div className="flex-1">
-            <UnitTitleForm
-              initial={unit.title}
+            <UnitForm
+              initial={unit}
               submitLabel="Save"
               onCancel={() => setEditing(null)}
-              onSubmit={async (title) => {
-                if (await onRename(title)) setEditing(null);
+              onSubmit={async (input) => {
+                if (await onSave(input)) setEditing(null);
               }}
             />
           </div>
@@ -451,14 +458,15 @@ function UnitCard({
             <div className="min-w-[10rem] flex-1">
               <h3 className="break-words text-[15px] font-semibold">{unit.title}</h3>
               <p className="text-xs text-slate-500">
-                {unit.lessons.length} lesson{unit.lessons.length === 1 ? '' : 's'}
+                {unit.lessons.length} lesson{unit.lessons.length === 1 ? '' : 's'} ·{' '}
+                <span className="font-semibold text-slate-700">{unit.priceCents === 0 ? 'Free' : formatLkr(unit.priceCents)}</span>
               </p>
             </div>
             {edit && (
               <div className="flex items-center gap-0.5">
                 <IconButton icon={ArrowUp} label="Move unit up" disabled={first || !!busy} onClick={() => onMove(-1)} />
                 <IconButton icon={ArrowDown} label="Move unit down" disabled={last || !!busy} onClick={() => onMove(1)} />
-                <IconButton icon={Pencil} label="Rename unit" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })} />
+                <IconButton icon={Pencil} label="Edit unit name or price" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })} />
                 <IconButton
                   icon={Trash2}
                   label="Delete unit"
@@ -577,28 +585,29 @@ function UnitCard({
   );
 }
 
-function UnitTitleForm({
-  initial = '',
+function UnitForm({
+  initial,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
-  initial?: string;
+  initial?: { title: string; priceCents: number };
   submitLabel: string;
-  onSubmit: (title: string) => Promise<void>;
+  onSubmit: (input: UnitInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [title, setTitle] = useState(initial);
-  const [error, setError] = useState<string>();
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { data, errors } = validate(unitSchema, { title });
-    setError(errors.title);
+    const { data, errors } = validate(unitSchema, { title, priceCents: toCents(price) });
+    setErrors(errors);
     if (!data) return;
     setLoading(true);
-    await onSubmit(data.title);
+    await onSubmit(data);
     setLoading(false);
   }
 
@@ -606,12 +615,22 @@ function UnitTitleForm({
     <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
       <Field
         label="Unit title"
-        placeholder="e.g. January — Algebra"
+        placeholder="e.g. Unit 1 — Data Representation"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        error={error}
+        error={errors.title}
         className="flex-1"
         autoFocus
+      />
+      <Field
+        label="Price (LKR)"
+        inputMode="decimal"
+        placeholder="e.g. 1500"
+        hint="0 = free unit"
+        value={price}
+        onChange={(e) => setPrice(e.target.value)}
+        error={errors.priceCents}
+        className="sm:w-36"
       />
       <div className="flex gap-2 sm:mt-[1.6rem]">
         <Button type="submit" loading={loading}>

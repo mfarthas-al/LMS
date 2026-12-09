@@ -11,6 +11,8 @@ export const catalogQuerySchema = z.object({
 /** Bank-slip form fields (sent as multipart text fields next to the file). */
 export const slipUploadSchema = z.object({
   courseId: z.string().min(1).max(64),
+  /** Buy one unit. Leave out to buy every unit of the course you don't have yet (with the discount). */
+  unitId: z.string().min(1).max(64).optional(),
   reference: z.string().trim().min(2, 'Enter the reference number on the slip').max(100),
   /** Rupees as typed, e.g. "2,500" or "2500.50" → cents. */
   amount: z

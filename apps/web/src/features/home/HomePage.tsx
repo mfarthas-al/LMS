@@ -253,7 +253,7 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
                         <span className="block truncate text-sm font-medium">{c.title}</span>
                         <span className="block truncate text-xs text-slate-500">{c.teacher.name}</span>
                       </span>
-                      <span className="shrink-0 text-xs font-semibold text-slate-500">{formatLkr(c.priceCents)}</span>
+                      <span className="shrink-0 text-xs font-semibold text-slate-500">{c.priceCents === 0 ? 'Free' : c.fromUnitPriceCents !== null ? `from ${formatLkr(c.fromUnitPriceCents)} / unit` : formatLkr(c.priceCents)}</span>
                     </Link>
                   </li>
                 ))}
@@ -570,7 +570,7 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
                     {c.teacher.name} · {c.enrolledCount} {c.enrolledCount === 1 ? 'student' : 'students'} enrolled
                   </p>
                 </div>
-                <span className="hidden shrink-0 font-semibold sm:block">{formatLkr(c.priceCents)}</span>
+                <span className="hidden shrink-0 font-semibold sm:block">{c.priceCents === 0 ? 'Free' : c.fromUnitPriceCents !== null ? `from ${formatLkr(c.fromUnitPriceCents)} / unit` : formatLkr(c.priceCents)}</span>
                 <Link href={courseHref(c.id)} className="shrink-0 px-2 text-sm font-semibold text-[var(--ocean)] underline decoration-[color:color-mix(in_srgb,var(--ocean)_30%,transparent)] decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
                   View course
                 </Link>

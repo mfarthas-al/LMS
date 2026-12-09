@@ -38,8 +38,7 @@ export class PublicService {
         stream: true,
         priceCents: true,
         teacher: { select: { id: true, name: true } },
-        units: { select: { _count: { select: { lessons: true } } } },
-        _count: { select: { enrollments: { where: activeEnrollment() } } },
+        units: { select: { priceCents: true, _count: { select: { lessons: true } } } },
       },
     });
     const courseIds = rows.map((r) => r.id);
@@ -56,10 +55,13 @@ export class PublicService {
     const teacherOf = new Map(rows.map((r) => [r.id, r.teacher.id]));
     const allStudents = new Set<string>();
     const studentsByTeacher = new Map<string, Set<string>>();
+    const studentsByCourse = new Map<string, Set<string>>();
     for (const e of access) {
       const courseId = e.courseId ?? e.unit?.courseId;
       const teacherId = courseId ? teacherOf.get(courseId) : undefined;
-      if (!teacherId) continue;
+      if (!courseId || !teacherId) continue;
+      if (!studentsByCourse.has(courseId)) studentsByCourse.set(courseId, new Set());
+      studentsByCourse.get(courseId)!.add(e.studentId);
       allStudents.add(e.studentId);
       if (!studentsByTeacher.has(teacherId)) studentsByTeacher.set(teacherId, new Set());
       studentsByTeacher.get(teacherId)!.add(e.studentId);
@@ -75,9 +77,10 @@ export class PublicService {
         level: r.level as Level | null,
         stream: r.stream as Stream | null,
         priceCents: r.priceCents,
+        fromUnitPriceCents: minPaid(r.units.map((u) => u.priceCents)),
         teacher: r.teacher,
         lessonCount: r.units.reduce((n, u) => n + u._count.lessons, 0),
-        enrolledCount: r._count.enrollments,
+        enrolledCount: studentsByCourse.get(r.id)?.size ?? 0,
       }))
       .sort((a, b) => b.enrolledCount - a.enrolledCount || a.title.localeCompare(b.title));
 
@@ -105,4 +108,10 @@ export class PublicService {
       generatedAt: new Date().toISOString(),
     };
   }
+}
+
+/** Cheapest paid unit, or null when every unit is free. */
+function minPaid(prices: number[]): number | null {
+  const paid = prices.filter((p) => p > 0);
+  return paid.length ? Math.min(...paid) : null;
 }

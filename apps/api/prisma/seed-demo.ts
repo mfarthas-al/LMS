@@ -150,6 +150,11 @@ async function main() {
 
   const courseIds: string[] = [];
   for (const c of COURSES) {
+    // Units are what students buy: share the course price across its units (whole rupees),
+    // and give 10% off for buying every unit together.
+    const unitPrice = Math.round(c.priceCents / c.units.length / 100) * 100;
+    const discountPercent = c.priceCents > 0 ? 10 : 0;
+    const allUnitsCents = Math.round((unitPrice * c.units.length * (100 - discountPercent)) / 100 / 100) * 100;
     const course = await prisma.course.create({
       data: {
         teacherId: teacher.id,
@@ -160,12 +165,14 @@ async function main() {
         medium: c.medium,
         level: c.level,
         stream: c.stream ?? null,
-        priceCents: c.priceCents,
+        priceCents: allUnitsCents,
+        discountPercent,
         isPublished: true,
         publishedAt: now,
         units: {
           create: c.units.map((u, ui) => ({
             title: u.title,
+            priceCents: unitPrice,
             position: ui,
             lessons: {
               create: u.lessons.map((title, li) => ({

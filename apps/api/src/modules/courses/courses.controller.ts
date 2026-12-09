@@ -10,6 +10,7 @@ import {
   lessonUpdateSchema,
   reorderSchema,
   unitSchema,
+  unitUpdateSchema,
   youtubeCheckSchema,
   type CourseCreateInput,
   type CourseListQuery,
@@ -18,6 +19,7 @@ import {
   type LessonUpdateInput,
   type ReorderInput,
   type UnitInput,
+  type UnitUpdateInput,
 } from '@lms/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -145,7 +147,7 @@ export class CoursesController {
   updateUnit(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(unitSchema)) body: UnitInput,
+    @Body(new ZodValidationPipe(unitUpdateSchema)) body: UnitUpdateInput,
     @Req() req: Request,
   ) {
     return this.courses.updateUnit(actor, id, body, req.ip);
