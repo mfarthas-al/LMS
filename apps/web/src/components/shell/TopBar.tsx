@@ -46,13 +46,18 @@ function Panel({ children, className }: { children: ReactNode; className?: strin
   );
 }
 
-/** Desktop top bar: course search, notifications and the profile menu. */
+/**
+ * Desktop top bar: notifications and the profile menu. The subject search shows only on the
+ * dashboard; other pages have their own search (subjects, users, payments…) or none.
+ */
 export function TopBar() {
   const { user } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [q, setQ] = useState('');
   if (!user) return null;
   const base = ROLE_HOME[user.role];
+  const showSearch = pathname === base;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,17 +67,21 @@ export function TopBar() {
 
   return (
     <div className="mb-8 hidden items-center gap-4 lg:flex">
-      <form onSubmit={submit} className="relative flex-1" role="search">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search your subject here…"
-          aria-label="Search subjects"
-          className="h-12 w-full rounded-full border border-black/[0.06] bg-white/85 pl-11 pr-4 text-[15px] shadow-pill outline-none backdrop-blur-md transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600/30 [&::-webkit-search-cancel-button]:hidden"
-        />
-      </form>
+      {showSearch ? (
+        <form onSubmit={submit} className="relative flex-1" role="search">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search your subject here…"
+            aria-label="Search subjects"
+            className="h-12 w-full rounded-full border border-black/[0.06] bg-white/85 pl-11 pr-4 text-[15px] shadow-pill outline-none backdrop-blur-md transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600/30 [&::-webkit-search-cancel-button]:hidden"
+          />
+        </form>
+      ) : (
+        <div className="flex-1" />
+      )}
       <NotificationsMenu />
       <ProfileMenu />
     </div>
