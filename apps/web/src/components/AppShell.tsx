@@ -132,7 +132,7 @@ function ShellChrome({ children }: { children: ReactNode }) {
     <div className="relative min-h-screen overflow-x-clip bg-[var(--sky)]">
       <FloatingShapes variant="page" />
       {/* Desktop sidebar: a floating white panel, like the home page cards */}
-      <aside className="fixed bottom-3 left-3 top-3 z-30 hidden w-64 overflow-hidden rounded-[2rem] bg-brand-600 text-white shadow-pill lg:flex">
+      <aside className="fixed bottom-3 left-3 top-3 z-30 hidden w-64 overflow-hidden rounded-[2rem] bg-white shadow-pill ring-1 ring-black/[0.05] lg:flex">
         <SidebarContent groups={groups} active={active} />
       </aside>
 
@@ -157,11 +157,11 @@ function ShellChrome({ children }: { children: ReactNode }) {
       {drawerOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div className="absolute inset-0 animate-fade-in bg-brand-900/30 backdrop-blur-[2px]" onClick={() => setDrawerOpen(false)} />
-          <div className="absolute inset-y-2 left-2 flex w-72 max-w-[85vw] animate-slide-in-left overflow-hidden rounded-[2rem] bg-brand-600 text-white shadow-overlay">
+          <div className="absolute inset-y-2 left-2 flex w-72 max-w-[85vw] animate-slide-in-left overflow-hidden rounded-[2rem] bg-white shadow-overlay">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-3.5 flex h-9 w-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10"
+              className="absolute right-3 top-3.5 flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-black/[0.04]"
               aria-label="Close navigation"
             >
               <X className="h-5 w-5" />
@@ -184,13 +184,13 @@ function ShellChrome({ children }: { children: ReactNode }) {
   );
 }
 
-function Brand({ href, light }: { href: string; light?: boolean }) {
+function Brand({ href }: { href: string }) {
   return (
     <Link href={href} className="flex items-center gap-2 rounded-full focus-visible:ring-2 focus-visible:ring-brand-500/40">
-      <span className={cn('flex h-8 w-8 items-center justify-center rounded-full', light ? 'bg-white text-brand-600' : 'bg-brand-600 text-white')}>
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white">
         <GraduationCap className="h-[17px] w-[17px]" aria-hidden />
       </span>
-      <span className={cn('text-[15px] font-bold tracking-tight', light ? 'text-white' : 'text-brand-600')}>LMS</span>
+      <span className="text-[15px] font-bold tracking-tight text-brand-600">LMS</span>
     </Link>
   );
 }
@@ -199,18 +199,16 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
   const { user, logout } = useAuth();
   if (!user) return null;
   return (
-    <div className="relative flex min-h-0 w-full flex-col overflow-hidden">
-      <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full border-[18px] border-white/[0.06]" />
-      <span aria-hidden className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full border-[14px] border-white/[0.05]" />
-      <div className="relative flex h-[4.5rem] shrink-0 items-center px-6">
-        <Brand href={ROLE_HOME[user.role]} light />
+    <div className="flex min-h-0 w-full flex-col">
+      <div className="flex h-[4.5rem] shrink-0 items-center px-6">
+        <Brand href={ROLE_HOME[user.role]} />
       </div>
 
-      <nav className="scrollbar-thin relative flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main">
+      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main">
         {groups.map((g, i) => (
           <div key={g.label ?? i}>
             {g.label && (
-              <p className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+              <p className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                 {g.label}
               </p>
             )}
@@ -225,14 +223,14 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
                       className={cn(
                         'group relative flex h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition',
                         isActive
-                          ? 'bg-white font-semibold text-brand-600'
-                          : 'text-white/75 hover:bg-white/10 hover:text-white',
+                          ? 'bg-brand-600 font-semibold text-white'
+                          : 'text-slate-600 hover:bg-[var(--sky)] hover:text-brand-600',
                       )}
                     >
                       <n.icon
                         className={cn(
                           'h-[18px] w-[18px] shrink-0',
-                          isActive ? 'text-brand-600' : 'text-white/55 group-hover:text-white',
+                          isActive ? 'text-white' : 'text-slate-400 group-hover:text-brand-600',
                         )}
                         aria-hidden
                       />
@@ -247,17 +245,17 @@ function SidebarContent({ groups, active }: { groups: NavGroup[]; active?: strin
         ))}
       </nav>
 
-      <div className="relative shrink-0 p-3">
-        <div className="flex items-center gap-3 rounded-full bg-white/10 py-1.5 pl-1.5 pr-2">
-          <Avatar name={user.name} className="bg-white text-brand-600" />
+      <div className="shrink-0 p-3">
+        <div className="flex items-center gap-3 rounded-full bg-[var(--sky)] py-1.5 pl-1.5 pr-2">
+          <Avatar name={user.name} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-            <p className="truncate text-xs text-white/60">{ROLE_LABEL[user.role]}</p>
+            <p className="truncate text-sm font-semibold text-brand-600">{user.name}</p>
+            <p className="truncate text-xs text-slate-500">{ROLE_LABEL[user.role]}</p>
           </div>
           <button
             type="button"
             onClick={logout}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/70 transition hover:bg-coral hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-slate-500 transition hover:text-coral"
             aria-label="Sign out"
             title="Sign out"
           >

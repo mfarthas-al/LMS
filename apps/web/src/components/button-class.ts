@@ -16,7 +16,7 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
     size === 'sm' && 'h-8 px-3.5 text-xs',
     size === 'md' && 'h-10 px-5 text-sm',
     size === 'lg' && 'h-12 px-6 text-[15px]',
-    variant === 'primary' && 'bg-coral text-white shadow-coral hover:brightness-105 focus-visible:ring-coral/40',
+    variant === 'primary' && 'bg-brand-600 text-white hover:bg-brand-500',
     variant === 'accent' && 'bg-coral text-white shadow-coral hover:brightness-105 focus-visible:ring-coral/40',
     variant === 'secondary' &&
       'bg-white text-brand-600 ring-1 ring-inset ring-black/[0.08] hover:ring-black/20 hover:bg-white',

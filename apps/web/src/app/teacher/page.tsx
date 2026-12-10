@@ -175,7 +175,7 @@ export default function Page() {
         </section>
 
         {/* Publishing checklist */}
-        <aside className="rounded-3xl bg-[var(--sky-2)] p-6">
+        <aside className="surface p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold tracking-tight text-brand-600">Publishing checklist</h2>
             <span className="text-xs font-medium text-slate-500">
