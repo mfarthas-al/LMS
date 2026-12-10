@@ -5,7 +5,7 @@ import {
   BookOpen,
   CalendarDays,
   Compass,
-  Heart,
+  Bookmark,
   LifeBuoy,
   UserPlus,
   CreditCard,
@@ -65,7 +65,7 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/student/courses', label: 'Explore', icon: Compass, also: ['/student/checkout'] },
         { href: '/student/my-courses', label: 'My subjects', icon: BookOpen, also: ['/student/learn'] },
-        { href: '/student/saved', label: 'Saved', icon: Heart },
+        { href: '/student/saved', label: 'Saved', icon: Bookmark },
         { href: '/student/calendar', label: 'Calendar', icon: CalendarDays },
         { href: '/student/announcements', label: 'Announcements', icon: Megaphone },
       ],

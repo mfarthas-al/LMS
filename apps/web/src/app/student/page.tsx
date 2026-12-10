@@ -1,7 +1,7 @@
 'use client';
 
 import { formatLkr, type CatalogCourse, type StudentPayment } from '@lms/shared';
-import { ArrowRight, BookOpen, Clock, Compass, Heart, PlayCircle, Receipt } from 'lucide-react';
+import { ArrowRight, Bookmark, BookOpen, Clock, Compass, PlayCircle, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -113,7 +113,7 @@ export default function Page() {
           <div className="grid grid-cols-2 gap-4">
             <StatCard label="Enrolled subjects" value={courses ? courses.length : '–'} icon={BookOpen} tone="brand" />
             <StatCard label="Lessons unlocked" value={courses ? lessons : '–'} icon={PlayCircle} tone="amber" />
-            <StatCard label="Saved subjects" value={saved.ids.length} icon={Heart} tone="green" />
+            <StatCard label="Saved subjects" value={saved.ids.length} icon={Bookmark} tone="green" />
             <StatCard label="Payments in review" value={payments ? inReview : '–'} icon={Clock} tone="slate" />
           </div>
         </section>

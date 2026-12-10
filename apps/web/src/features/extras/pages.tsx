@@ -6,7 +6,7 @@ import {
   Check,
   ChevronDown,
   Copy,
-  Heart,
+  Bookmark,
   Info,
   Mail,
   MessageCircle,
@@ -131,15 +131,15 @@ export function SavedPage() {
 
   return (
     <>
-      <PageHeader title="Saved" description="Subjects you’ve saved for later. Tap the heart on any subject to save it." />
+      <PageHeader title="Saved" description="Subjects you’ve saved for later. Tap the save icon on any subject to keep it." />
       <div className="space-y-6">
         <Alert>{error}</Alert>
         {!items && !error && <CardGridSkeleton count={3} />}
         {items?.length === 0 && (
           <EmptyState
-            icon={Heart}
+            icon={Bookmark}
             title="No saved subjects yet"
-            description="Tap the heart on a subject to keep it here."
+            description="Tap the save icon on a subject to keep it here."
             action={
               <Link href="/student/courses" className={buttonClass('primary')}>
                 Explore subjects

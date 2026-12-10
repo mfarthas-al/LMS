@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -31,7 +31,7 @@ export function Rating({ value, count, className }: { value?: number | null; cou
   );
 }
 
-/** Heart toggle for saving a course. Safe to place inside a link. */
+/** Bookmark toggle for saving a subject (outline, filled when saved — like Instagram's save). Safe inside a link. */
 export function SaveButton({ saved, onToggle, className }: { saved: boolean; onToggle: () => void; className?: string }) {
   return (
     <button
@@ -46,11 +46,11 @@ export function SaveButton({ saved, onToggle, className }: { saved: boolean; onT
       title={saved ? 'Remove from saved' : 'Save subject'}
       className={cn(
         'flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-raised ring-1 ring-black/5 backdrop-blur transition hover:scale-105',
-        saved ? 'text-rose-500' : 'text-slate-500 hover:text-rose-500',
+        saved ? 'text-brand-600' : 'text-slate-600 hover:text-brand-600',
         className,
       )}
     >
-      <Heart className={cn('h-4 w-4', saved && 'fill-current')} aria-hidden />
+      <Bookmark className={cn('h-[18px] w-[18px]', saved && 'fill-current')} strokeWidth={2} aria-hidden />
     </button>
   );
 }
