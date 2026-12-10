@@ -9,6 +9,24 @@ changed or deployed.
 
 ---
 
+## 2026-12-10 — Save icon is a bookmark
+
+**Released 2026-12-10.** "Save subject" now uses a bookmark icon like Instagram's save (outline, filled
+dark blue when saved) instead of a heart. Same icon on the subject cards, the "Saved" menu item, the
+Saved page and the dashboard tile; the help text says "save icon" instead of "heart".
+
+## 2026-12-10 — Subject search only on the dashboard
+
+**Released 2026-12-10.** The "Search your subject here…" box at the top used to show on every page
+(announcements, payments, profile…). It now shows only on the dashboard. Pages that need a search
+(subjects, users, payments, students, activity) keep their own search box.
+
+## 2026-12-10 — Back to the "white cards" design
+
+**Released 2026-12-10.** The 60/30/10 colours were undone (one revert commit), so the app is back to
+the "white cards" look (tag `design-v1-white-cards`): white sidebar and banners, ocean main buttons.
+The 60/30/10 version is still kept; `docs/design-versions.md` says how to bring it back.
+
 ## 2026-12-10 — App colours rebalanced to 60/30/10
 
 **Released 2026-12-10.** The first redesign (below) turned out mostly white, so the colours were

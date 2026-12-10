@@ -3,9 +3,10 @@
 The signed-in app (dashboards, sidebar, buttons, cards) has had two looks. Both use the home page
 palette: **sky** `#EAF4FB`, **ocean** `#0B4A6F`, **coral** `#FF6B5A`.
 
-## In use: "60/30/10" (chosen 2026-12-10)
+## Kept for later: "60/30/10" (tried 2026-12-10, switched back the same day)
 
-Commit `6d2c9c0`. Colours follow the 60 / 30 / 10 rule:
+Commit `6d2c9c0` (undone by a revert commit on 2026-12-10). To use it again, revert that revert
+(`git log --grep "Revert \"Balance the app colours"` shows its id). Colours follow the 60 / 30 / 10 rule:
 
 - **Sky (60%)**: page background, stat tiles, side panels (calendar, payment activity, checklist,
   admin "Manage" links), empty states, search and filter bars.
@@ -17,7 +18,7 @@ Commit `6d2c9c0`. Colours follow the 60 / 30 / 10 rule:
 
 Screenshots: `docs/screenshots/dashboard-new-60-30-10.jpg`, `docs/screenshots/login-new-60-30-10.png`.
 
-## Kept for later: "white cards" (previous version)
+## In use: "white cards" (back in use from 2026-12-10)
 
 Git tag **`design-v1-white-cards`** (commit `0845e06`).
 
