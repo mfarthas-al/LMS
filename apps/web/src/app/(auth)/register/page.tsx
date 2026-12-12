@@ -1,15 +1,16 @@
 'use client';
 
-import { LEVEL_LABEL, LEVELS, registerSchema, STREAM_LABEL, STREAMS, type Level, type SelfRegisterRole, type Stream } from '@lms/shared';
+import { registerFormSchema, type SelfRegisterRole } from '@lms/shared';
 import { BookOpen, KeyRound, Mail, Presentation, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Button, Card, Field, Select } from '@/components/ui';
+import { Alert, Button, Card, Field } from '@/components/ui';
+import { DetailsFields, detailsPayload, emptyDetails, missingDetails, type DetailsValue } from '@/features/profile/DetailsFields';
 import { authApi } from '@/lib/api';
 import { nextStepFor } from '@/lib/auth';
-import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
+import { apiErrors, useLiveErrors, validate } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 
 const ROLE_OPTIONS: { value: SelfRegisterRole; title: string; text: string; icon: typeof BookOpen }[] = [
@@ -24,9 +25,7 @@ export default function Page() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [level, setLevel] = useState<Level | ''>('');
-  const [stream, setStream] = useState<Stream | ''>('');
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [details, setDetails] = useState<DetailsValue>(emptyDetails);
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -35,22 +34,20 @@ export default function Page() {
     if (user && !loading) router.replace(nextStepFor(user));
   }, [user, loading, router]);
 
+  const isStudent = role === 'STUDENT';
+  const input = { name, email, password, role, ...detailsPayload(details, isStudent) };
+  // Errors show after the first try, then update as the user types and disappear once a field is right.
+  const { errors, checkNow, setServerErrors } = useLiveErrors({ name, email, password, role, ...details }, () => ({
+    ...missingDetails(details, isStudent),
+    ...validate(registerFormSchema, input).errors,
+  }));
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError('');
-    const isStudent = role === 'STUDENT';
-    const { data, errors } = validate(registerSchema, {
-      name,
-      email,
-      password,
-      role,
-      level: isStudent ? level || undefined : undefined,
-      stream: isStudent && level === 'AL' ? stream || undefined : undefined,
-    });
-    // Students must say O/L or A/L so we can show the right courses first.
-    if (isStudent && !level) errors.level = 'Choose O/L or A/L';
-    setErrors(errors);
-    if (!data || errors.level) return;
+    const problems = checkNow();
+    const { data } = validate(registerFormSchema, input);
+    if (!data || Object.keys(problems).length) return;
     setLoading(true);
     try {
       const res = await authApi.register(data);
@@ -59,7 +56,7 @@ export default function Page() {
     } catch (err) {
       const { message, fields } = apiErrors(err);
       setFormError(message);
-      setErrors(fields);
+      setServerErrors(fields);
       setLoading(false);
     }
   }
@@ -101,49 +98,6 @@ export default function Page() {
           </div>
         </fieldset>
 
-        {role === 'STUDENT' && (
-          <fieldset>
-            <legend className="mb-1.5 block text-sm font-medium text-slate-700">Which exam are you studying for?</legend>
-            <div className="grid grid-cols-2 gap-3">
-              {LEVELS.map((l) => (
-                <label
-                  key={l}
-                  className={cn(
-                    'cursor-pointer rounded-xl border px-3.5 py-2.5 text-center text-sm font-semibold transition focus-within:ring-2 focus-within:ring-brand-500/30',
-                    level === l
-                      ? 'border-brand-600 bg-brand-50/70 text-brand-700 ring-1 ring-brand-600'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300',
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="level"
-                    value={l}
-                    checked={level === l}
-                    onChange={() => setLevel(l)}
-                    className="sr-only"
-                  />
-                  {LEVEL_LABEL[l]}
-                </label>
-              ))}
-            </div>
-            {errors.level && <p className="mt-1.5 text-sm text-red-600">{errors.level}</p>}
-          </fieldset>
-        )}
-        {role === 'STUDENT' && level === 'AL' && (
-          <div>
-            <Select label="A/L stream" value={stream} onChange={(e) => setStream(e.target.value as Stream | '')} required>
-              <option value="">Choose your stream</option>
-              {STREAMS.map((st) => (
-                <option key={st} value={st}>
-                  {STREAM_LABEL[st]}
-                </option>
-              ))}
-            </Select>
-            {errors.stream && <p className="mt-1.5 text-sm text-red-600">{errors.stream}</p>}
-          </div>
-        )}
-
         <Field
           label="Full name"
           icon={User}
@@ -174,6 +128,7 @@ export default function Page() {
           hint="At least 8 characters, with a letter and a number."
           required
         />
+        <DetailsFields value={details} onChange={setDetails} errors={errors} student={role === 'STUDENT'} />
         <Button type="submit" variant="accent" size="lg" loading={loading} className="w-full">
           Create account
         </Button>

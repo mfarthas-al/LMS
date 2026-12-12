@@ -54,23 +54,48 @@ model User {
   mustChangePassword Boolean      @default(false)
   passwordChangedAt  DateTime?
   lastLoginAt        DateTime?
-  /// Students: exam level "OL" / "AL", and the A/L stream (null for O/L). Chosen at sign-up.
+  /// Students: school grade "1".."11" or "AL" (STUDENT_GRADES), chosen at sign-up, and the
+  /// calendar year it was set in, so it moves up by itself each January.
+  grade              String?
+  gradeYear          Int?
+  /// Derived from grade: "G1".."G9", "OL" (grades 10-11) or "AL" — matches Course.level.
   level              String?
+  /// A/L stream (null unless grade is "AL").
   stream             String?
+  /// Students: SINHALA / TAMIL / ENGLISH.
+  medium             String?
+  /// MALE / FEMALE.
+  gender             String?
+  /// Postal address (profile), used to post printed handouts.
+  addressLine1       String?
+  addressLine2       String?
+  city               String?
+  district           String?
+  postalCode         String?
+  /// Teachers: share of each approved payment that goes to the teacher, 0-100. Null = platform default (80).
+  sharePercent       Int?
   /// Admin who created this account. Null for self-registered accounts and the seeded super admin.
   createdById        String?
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 
-  createdBy        User?          @relation("CreatedUsers", fields: [createdById], references: [id], onDelete: SetNull)
-  createdUsers     User[]         @relation("CreatedUsers")
+  createdBy        User?            @relation("CreatedUsers", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers     User[]           @relation("CreatedUsers")
   sessions         Session[]
-  coursesTaught    Course[]       @relation("TeacherCourses")
+  coursesTaught    Course[]         @relation("TeacherCourses")
   enrollments      Enrollment[]
-  payments         Payment[]      @relation("StudentPayments")
-  reviewedPayments Payment[]      @relation("ReviewerPayments")
+  payments         Payment[]        @relation("StudentPayments")
+  reviewedPayments Payment[]        @relation("ReviewerPayments")
   auditLogs        AuditLog[]
   announcements    Announcement[]
+  feedDismissals   FeedDismissal[]
+  handoutRequests  HandoutRequest[] @relation("HandoutStudent")
+  lessonProgress   LessonProgress[]
+  earnedPayments   Payment[]        @relation("PaymentTeacher")
+  payoutsReceived  TeacherPayout[]  @relation("PayoutTeacher")
+  payoutsRecorded  TeacherPayout[]  @relation("PayoutCreatedBy")
+  expensesRecorded Expense[]        @relation("ExpenseCreatedBy")
+  handoutsPosted   HandoutRequest[] @relation("HandoutPostedBy")
 
   @@index([role])
 }
@@ -98,27 +123,29 @@ model Session {
 }
 
 model Course {
-  id              String    @id @default(cuid())
-  teacherId       String
-  title           String
-  description     String?
-  grade           String? // e.g. "Grade 11", "A/L 2027"
-  subject         String?
-  medium          String? // Sinhala / Tamil / English
+  id                  String    @id @default(cuid())
+  teacherId           String
+  title               String
+  description         String?
+  grade               String? // e.g. "Grade 11", "A/L 2027"
+  subject             String?
+  medium              String? // Sinhala / Tamil / English
   /// Exam level: "OL" or "AL" (LEVELS in @lms/shared).
-  level           String?
+  level               String?
   /// A/L stream (STREAMS in @lms/shared), e.g. PHYSICAL_SCIENCE. Always null unless level is "AL".
-  stream          String?
+  stream              String?
   /// Price of all units bought together (LKR cents), kept in sync by the API:
   /// sum of unit prices minus discountPercent. Units are what students buy.
-  priceCents      Int
+  priceCents          Int
   /// "Buy all units" discount, 0-90.
-  discountPercent Int       @default(0)
-  isPublished     Boolean   @default(false)
+  discountPercent     Int       @default(0)
+  /// Overrides the teacher's share for this subject only, 0-100. Null = use the teacher's share.
+  teacherSharePercent Int?
+  isPublished         Boolean   @default(false)
   /// First time the course was published. Unpublishing keeps it.
-  publishedAt     DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  publishedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   teacher     User         @relation("TeacherCourses", fields: [teacherId], references: [id])
   units       Unit[]
@@ -137,34 +164,44 @@ model Unit {
   position   Int
   /// What one unit costs (LKR cents). 0 = free for every signed-in student.
   priceCents Int      @default(0)
+  /// A printed handout can be posted to students who bought this unit.
+  hasHandout Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lessons     Lesson[]
-  enrollments Enrollment[]
-  payments    Payment[]
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons         Lesson[]
+  enrollments     Enrollment[]
+  payments        Payment[]
+  handoutRequests HandoutRequest[]
 
   @@index([courseId])
 }
 
 model Lesson {
-  id             String   @id @default(cuid())
-  unitId         String
-  title          String
-  description    String?
-  position       Int
+  id              String    @id @default(cuid())
+  unitId          String
+  title           String
+  description     String?
+  position        Int
   /// Watchable without buying the course (e.g. an intro lesson).
-  isFreePreview  Boolean  @default(false)
+  isFreePreview   Boolean   @default(false)
   /// YouTube video ID only (not the full URL). Never sent to clients directly;
   /// resolved through VideoAccessModule for enrolled students.
-  youtubeVideoId String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  youtubeVideoId  String?
+  /// When students could first watch it (has a video and its subject is published). Drives the
+  /// "new lesson" cards on the student dashboard.
+  publishedAt     DateTime?
+  /// Video length in seconds, from the YouTube Data API (or the player, if no API key is set).
+  durationSeconds Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  unit      Unit       @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unit      Unit             @relation(fields: [unitId], references: [id], onDelete: Cascade)
   materials Material[]
+  progress  LessonProgress[]
 
   @@index([unitId])
+  @@index([publishedAt])
 }
 
 model Material {
@@ -200,32 +237,37 @@ model Enrollment {
 }
 
 model Payment {
-  id                String        @id @default(cuid())
-  studentId         String
-  courseId          String?
-  unitId            String?
-  method            PaymentMethod
-  status            PaymentStatus
-  amountCents       Int
-  currency          String        @default("LKR")
-  provider          String? // "payhere"
-  providerReference String?       @unique // gateway payment ID — unique to block double-processing
-  slipStorageKey    String? // manual slip in the private bucket
-  slipMimeType      String?
-  slipSizeBytes     Int?
+  id                  String        @id @default(cuid())
+  studentId           String
+  courseId            String?
+  unitId              String?
+  method              PaymentMethod
+  status              PaymentStatus
+  amountCents         Int
+  currency            String        @default("LKR")
+  provider            String? // "payhere"
+  providerReference   String?       @unique // gateway payment ID — unique to block double-processing
+  slipStorageKey      String? // manual slip in the private bucket
+  slipMimeType        String?
+  slipSizeBytes       Int?
   /// SHA-256 of the slip file: the same slip can't be submitted twice.
-  slipSha256        String?       @unique
+  slipSha256          String?       @unique
   /// What the student says they paid and their bank reference, for the admin to compare.
-  slipAmountCents   Int?
-  slipReference     String?
-  paidAt            DateTime?
-  reviewedById      String?
-  reviewedAt        DateTime?
-  rejectReason      String?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  slipAmountCents     Int?
+  slipReference       String?
+  paidAt              DateTime?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  rejectReason        String?
+  /// Fixed when the payment is approved, so later rate or teacher changes never rewrite past figures.
+  teacherId           String?
+  teacherSharePercent Int?
+  teacherShareCents   Int?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   student    User        @relation("StudentPayments", fields: [studentId], references: [id])
+  teacher    User?       @relation("PaymentTeacher", fields: [teacherId], references: [id])
   reviewedBy User?       @relation("ReviewerPayments", fields: [reviewedById], references: [id])
   course     Course?     @relation(fields: [courseId], references: [id])
   unit       Unit?       @relation(fields: [unitId], references: [id])
@@ -234,6 +276,7 @@ model Payment {
   @@index([studentId])
   @@index([status])
   @@index([unitId])
+  @@index([teacherId, status])
 }
 
 /// Append-only. Never updated or deleted by the application.
@@ -263,19 +306,42 @@ model Setting {
 
 /// News for everyone (e.g. a seminar). Posted by an admin or a teacher; visible to every signed-in user.
 model Announcement {
-  id        String   @id @default(cuid())
-  authorId  String
-  title     String
-  body      String
+  id             String    @id @default(cuid())
+  authorId       String
+  title          String
+  body           String
   /// Planned photo upload (private bucket key). Not enabled yet, so always null.
-  imageKey  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  imageKey       String?
+  /// GENERAL or SEMINAR (a special class on a set day, e.g. an online seminar).
+  kind           String    @default("GENERAL")
+  /// Seminar start (required for SEMINAR).
+  eventAt        DateTime?
+  /// Optional Zoom / Meet / YouTube link for a seminar.
+  joinUrl        String?
+  /// Who it's for: null = everyone, or OL / AL (and an A/L stream).
+  audienceLevel  String?
+  audienceStream String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   author User @relation(fields: [authorId], references: [id])
 
   @@index([createdAt])
   @@index([authorId])
+  @@index([kind, eventAt])
+}
+
+/// A card a student closed on their dashboard ("course:<id>" for new lessons, "seminar:<id>").
+/// For new lessons, only lessons published after dismissedAt show again.
+model FeedDismissal {
+  id          String   @id @default(cuid())
+  userId      String
+  key         String
+  dismissedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
 }
 
 /// Private file bytes kept in Postgres when STORAGE_DRIVER=database (free hosting with no disk).
@@ -285,4 +351,94 @@ model StoredFile {
   data      Bytes
   sizeBytes Int
   createdAt DateTime @default(now())
+}
+
+/// A student asking for a unit's printed handout to be posted. The address is copied at request
+/// time so a later profile change doesn't change where an already-requested parcel goes.
+model HandoutRequest {
+  id          String    @id @default(cuid())
+  studentId   String
+  unitId      String
+  /// REQUESTED | POSTED
+  status      String    @default("REQUESTED")
+  address     String
+  requestedAt DateTime  @default(now())
+  postedAt    DateTime?
+  postedById  String?
+
+  student  User  @relation("HandoutStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  unit     Unit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  postedBy User? @relation("HandoutPostedBy", fields: [postedById], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, unitId])
+  @@index([status, requestedAt])
+}
+
+/// How much of a lesson's video a student has really watched. `watched` holds the merged
+/// [start, end] second ranges actually played, so skipping ahead never counts as watching.
+model LessonProgress {
+  id              String    @id @default(cuid())
+  userId          String
+  lessonId        String
+  /// Merged watched ranges, e.g. [[0, 120], [300, 410]], in whole seconds.
+  watched         Json      @default("[]")
+  watchedSeconds  Int       @default(0)
+  /// Where the student stopped, for "resume".
+  positionSeconds Int       @default(0)
+  /// Set once 90% of the video has been watched; stays set.
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  lastWatchedAt   DateTime  @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId, lastWatchedAt])
+}
+
+/// Money the platform sent to a teacher. Append-only: a mistake is fixed with a new ADJUSTMENT
+/// entry (which may be negative), never by editing or deleting.
+model TeacherPayout {
+  id          String   @id @default(cuid())
+  teacherId   String
+  amountCents Int
+  /// BANK_TRANSFER | CASH | OTHER | ADJUSTMENT
+  method      String
+  reference   String?
+  paidOn      DateTime
+  note        String?
+  /// For an ADJUSTMENT: the payout it corrects.
+  adjustsId   String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  teacher    User            @relation("PayoutTeacher", fields: [teacherId], references: [id])
+  createdBy  User            @relation("PayoutCreatedBy", fields: [createdById], references: [id])
+  adjusts    TeacherPayout?  @relation("PayoutAdjustment", fields: [adjustsId], references: [id])
+  adjustedBy TeacherPayout[] @relation("PayoutAdjustment")
+
+  @@index([teacherId, paidOn])
+  @@index([paidOn])
+}
+
+/// What the business spends. Counts against profit. Deleting only hides it (deletedAt).
+model Expense {
+  id                String    @id @default(cuid())
+  /// HOSTING | VIDEO | STAFF | MARKETING | BANK_CHARGES | OTHER
+  category          String
+  amountCents       Int
+  spentOn           DateTime
+  description       String
+  receiptStorageKey String?
+  receiptMimeType   String?
+  receiptSizeBytes  Int?
+  createdById       String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  createdBy User @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+
+  @@index([spentOn])
 }

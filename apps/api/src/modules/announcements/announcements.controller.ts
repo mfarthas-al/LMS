@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import {
   announcementListQuerySchema,
   announcementSchema,
-  type AnnouncementInput,
+  type AnnouncementData,
   type AnnouncementListQuery,
 } from '@lms/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -13,9 +13,10 @@ import type { RequestUser } from '../../common/types/request-user';
 import { AnnouncementsService } from './announcements.service';
 
 /**
- * Announcements (for everyone):
+ * Announcements (students only get the ones meant for their level / stream):
  *   GET    /announcements        any signed-in user, newest first
- *   POST   /announcements        { title, body } — teachers and admins
+ *   GET    /announcements?kind=SEMINAR&from=ISO   seminars from a date (calendar)
+ *   POST   /announcements        { title, body, kind, eventAt?, joinUrl?, audienceLevel?, audienceStream? }
  *   PATCH  /announcements/:id    author or admin
  *   DELETE /announcements/:id    author or admin
  */
@@ -35,7 +36,7 @@ export class AnnouncementsController {
   @Roles('TEACHER', 'ADMIN', 'SUPER_ADMIN')
   create(
     @CurrentUser() actor: RequestUser,
-    @Body(new ZodValidationPipe(announcementSchema)) body: AnnouncementInput,
+    @Body(new ZodValidationPipe(announcementSchema)) body: AnnouncementData,
     @Req() req: Request,
   ) {
     return this.announcements.create(actor, body, req.ip);
@@ -46,7 +47,7 @@ export class AnnouncementsController {
   update(
     @CurrentUser() actor: RequestUser,
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(announcementSchema)) body: AnnouncementInput,
+    @Body(new ZodValidationPipe(announcementSchema)) body: AnnouncementData,
     @Req() req: Request,
   ) {
     return this.announcements.update(actor, id, body, req.ip);

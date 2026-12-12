@@ -1,20 +1,44 @@
 'use client';
 
-import { announcementSchema, type Announcement, type AnnouncementInput, type Paginated } from '@lms/shared';
-import { ImagePlus, Megaphone, Pencil, Send, Trash2 } from 'lucide-react';
+import { announcementSchema, type Announcement, type AnnouncementInput, type AnnouncementKind, type Paginated } from '@lms/shared';
+import { CalendarClock, ExternalLink, ImagePlus, Megaphone, Pencil, Send, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Dropdown } from '@/components/Dropdown';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Avatar, Button, EmptyState, Field, PageHeader, Pagination, Skeleton, TextArea } from '@/components/ui';
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  PageHeader,
+  Pagination,
+  Segmented,
+  Skeleton,
+  TextArea,
+} from '@/components/ui';
 import { RoleBadge, timeAgo } from '@/features/admin/components/ActivityFeed';
 import { communityApi } from '@/lib/api';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 import { ANNOUNCEMENTS_CHANGED } from './events';
+import {
+  audienceLabel,
+  audienceOptions,
+  decodeAudience,
+  encodeAudience,
+  fromDateTimeInputs,
+  seminarSoon,
+  seminarWhen,
+  toDateTimeInputs,
+} from './seminar';
 
 const PAGE_SIZE = 10;
 
 /**
- * Announcements for everyone. Teachers and admins can post; the author (or an admin) can edit
- * or delete. Each post shows who wrote it and whether they're an admin or a teacher.
+ * Announcements and seminars. Teachers and admins post, for everyone or for O/L, A/L or one A/L
+ * stream; students only see the ones meant for them. A seminar has a date, time and optional link,
+ * and also shows on students' dashboards and the calendar. The author (or an admin) can edit or delete.
  */
 export function AnnouncementsPage() {
   const { user } = useAuth();
@@ -54,7 +78,7 @@ export function AnnouncementsPage() {
         title="Announcements"
         description={
           canPost
-            ? 'Post news for everyone on the platform, like a seminar or a class change. Every student and teacher sees it.'
+            ? 'Post news or a seminar for everyone, or only for O/L, A/L or one A/L stream. Seminars also show on students’ dashboards and calendars.'
             : 'News from your teachers and the institute, newest first.'
         }
       />
@@ -66,7 +90,7 @@ export function AnnouncementsPage() {
               New announcement
             </h2>
             <AnnouncementForm
-              submitLabel="Post to everyone"
+              submitLabel="Post"
               onSubmit={async (input) => {
                 await communityApi.postAnnouncement(input);
                 setPage(1);
@@ -117,6 +141,12 @@ export function AnnouncementsPage() {
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="font-semibold text-slate-900">{a.author.name}</span>
                     <RoleBadge role={a.author.role} />
+                    {canPost && (
+                      <Badge tone="slate">
+                        <Users className="h-3 w-3" aria-hidden />
+                        {audienceLabel(a.audienceLevel, a.audienceStream)}
+                      </Badge>
+                    )}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500" title={new Date(a.createdAt).toLocaleString('en-LK')}>
                     {timeAgo(a.createdAt)}
@@ -134,6 +164,7 @@ export function AnnouncementsPage() {
                   </div>
                 )}
               </header>
+              {a.kind === 'SEMINAR' && a.eventAt && <SeminarStrip a={a} />}
               <h2 className="mt-4 text-lg font-semibold leading-snug">{a.title}</h2>
               <p className="mt-2 whitespace-pre-line break-words text-[15px] leading-relaxed text-slate-600">{a.body}</p>
             </article>
@@ -143,6 +174,37 @@ export function AnnouncementsPage() {
         {data && <Pagination page={page} pages={pages} total={data.total} noun="announcements" onChange={setPage} />}
       </div>
     </>
+  );
+}
+
+/** Date, time and join link of a seminar, shown above its title. */
+function SeminarStrip({ a }: { a: Announcement }) {
+  const soon = seminarSoon(a.eventAt!);
+  const past = Date.parse(a.eventAt!) < Date.now() - 2 * 3600_000;
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--sky)] px-4 py-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+        <CalendarClock className="h-5 w-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-coral">{past ? 'Seminar · over' : 'Seminar'}</p>
+        <p className="font-semibold text-brand-600">
+          {seminarWhen(a.eventAt!)}
+          {soon && !past && <span className="ml-2 rounded-full bg-coral px-2 py-0.5 text-xs font-semibold text-white">{soon}</span>}
+        </p>
+      </div>
+      {a.joinUrl && !past && (
+        <a
+          href={a.joinUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-600 ring-1 ring-black/[0.06] hover:ring-black/20"
+        >
+          Join link
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -159,6 +221,12 @@ function AnnouncementForm({
 }) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [body, setBody] = useState(initial?.body ?? '');
+  const [kind, setKind] = useState<AnnouncementKind>(initial?.kind ?? 'GENERAL');
+  const start = toDateTimeInputs(initial?.eventAt ?? null);
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time);
+  const [joinUrl, setJoinUrl] = useState(initial?.joinUrl ?? '');
+  const [audience, setAudience] = useState(initial ? encodeAudience(initial) : '');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -166,7 +234,15 @@ function AnnouncementForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError('');
-    const { data, errors } = validate(announcementSchema, { title, body });
+    const seminar = kind === 'SEMINAR';
+    const { data, errors } = validate(announcementSchema, {
+      title,
+      body,
+      kind,
+      eventAt: seminar ? fromDateTimeInputs(date, time) : null,
+      joinUrl: seminar ? joinUrl : null,
+      ...decodeAudience(audience),
+    });
     setErrors(errors);
     if (!data) return;
     setLoading(true);
@@ -175,6 +251,9 @@ function AnnouncementForm({
       if (!initial) {
         setTitle('');
         setBody('');
+        setDate('');
+        setTime('');
+        setJoinUrl('');
       }
     } catch (err) {
       const { message, fields } = apiErrors(err);
@@ -188,16 +267,42 @@ function AnnouncementForm({
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Alert>{formError}</Alert>
+      <Segmented
+        label="Type"
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'GENERAL', label: 'Announcement' },
+          { value: 'SEMINAR', label: 'Seminar / special class' },
+        ]}
+      />
       <Field
         label="Title"
-        placeholder="e.g. Free A/L Physics seminar — Saturday 10 am"
+        placeholder={kind === 'SEMINAR' ? 'e.g. Combined Maths revision seminar' : 'e.g. No class this Saturday'}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         error={errors.title}
       />
+      {kind === 'SEMINAR' && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.eventAt} />
+          <Field label="Start time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <Field
+            label="Join link (optional)"
+            placeholder="https://zoom.us/j/…"
+            value={joinUrl}
+            onChange={(e) => setJoinUrl(e.target.value)}
+            error={errors.joinUrl}
+            className="sm:col-span-2"
+          />
+        </div>
+      )}
+      <Dropdown label="Who is it for?" value={audience} onChange={setAudience} options={audienceOptions()} />
       <TextArea
         label="Message"
-        placeholder="Date, time, place or link, and anything students should bring."
+        placeholder={
+          kind === 'SEMINAR' ? 'What it covers, who it’s for, anything students should prepare.' : 'Your news for students.'
+        }
         value={body}
         onChange={(e) => setBody(e.target.value)}
         error={errors.body}

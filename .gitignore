@@ -37,3 +37,5 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.log
+# pnpm installed by the Render build
+.tools/

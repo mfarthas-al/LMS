@@ -11,13 +11,13 @@ import {
   PageHeader,
   Pagination,
   SearchInput,
-  Select,
   Skeleton,
   Table,
   tableHeadClass,
   tableRowClass,
   Toolbar,
 } from '@/components/ui';
+import { Dropdown } from '@/components/Dropdown';
 import { formatDate } from '@/features/payments/components/shared';
 import { communityApi, coursesApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -73,22 +73,17 @@ export default function Page() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={setSearch} placeholder="Search by name or email" />
-        <Select
+        <Dropdown
           label="Subject"
-          className="sm:w-72 [&_label]:sr-only"
+          hideLabel
+          className="sm:w-72"
           value={courseId}
-          onChange={(e) => {
-            setCourseId(e.target.value);
+          onChange={(v) => {
+            setCourseId(v);
             setPage(1);
           }}
-        >
-          <option value="">All my subjects</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.title}
-            </option>
-          ))}
-        </Select>
+          options={[{ value: '', label: 'All my subjects' }, ...courses.map((c) => ({ value: c.id, label: c.title }))]}
+        />
       </Toolbar>
 
       <Alert>{error}</Alert>

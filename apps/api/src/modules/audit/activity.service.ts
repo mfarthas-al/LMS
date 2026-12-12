@@ -18,8 +18,9 @@ type Row = Prisma.AuditLogGetPayload<{ include: typeof include }>;
 export class ActivityService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(query: ActivityQuery): Promise<Paginated<ActivityEntry>> {
+  async list(query: ActivityQuery, opts: { hideFinance?: boolean } = {}): Promise<Paginated<ActivityEntry>> {
     const and: Prisma.AuditLogWhereInput[] = [];
+    if (opts.hideFinance) and.push({ NOT: { action: { startsWith: 'finance.' } } });
     if (query.category) {
       and.push({ OR: ACTIVITY_CATEGORY_PREFIXES[query.category].map((p) => ({ action: { startsWith: p } })) });
     }
@@ -54,7 +55,8 @@ export class ActivityService {
   /** The latest changes to one course, its units and its lessons. */
   async forCourse(courseId: string, take = 50): Promise<ActivityEntry[]> {
     const rows = await this.prisma.auditLog.findMany({
-      where: courseFilter(courseId),
+      // A subject's own trail is shown to its teacher: never include finance entries there.
+      where: { AND: [courseFilter(courseId), { NOT: { action: { startsWith: 'finance.' } } }] },
       include,
       orderBy: { createdAt: 'desc' },
       take,

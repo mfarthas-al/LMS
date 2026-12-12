@@ -1,5 +1,16 @@
 import type { Level, Medium, Stream } from '../constants/courses';
 import type { PaymentStatus } from '../constants/payments';
+import type { HandoutStatus } from './auth';
+import type { LessonProgressInfo } from './learn';
+
+/** How far a student is through a subject's lessons. */
+export interface CourseProgress {
+  completedLessons: number;
+  /** Lessons with a video that the student can watch. */
+  totalLessons: number;
+  /** 0-100 */
+  percent: number;
+}
 
 /** Where the signed-in student stands with a course. */
 export interface ViewerCourseState {
@@ -18,6 +29,8 @@ export interface ViewerCourseState {
 export interface ViewerUnitState {
   status: 'none' | 'owned' | 'pending' | 'rejected';
   rejectReason: string | null;
+  /** The viewer's printed-handout request for this unit, if any. */
+  handout: { status: HandoutStatus; requestedAt: string; postedAt: string | null } | null;
 }
 
 export interface CatalogCourse {
@@ -45,6 +58,8 @@ export interface CatalogCourse {
   enrolledCount: number;
   /** Total video length in seconds, once lesson durations are recorded (YouTube Data API). */
   durationSeconds?: number | null;
+  /** The student's progress through the lessons they can watch (My subjects only). */
+  progress?: CourseProgress | null;
   viewer: ViewerCourseState;
 }
 
@@ -56,8 +71,17 @@ export interface CatalogCourseDetail extends CatalogCourse {
     /** 1, 2, 3... in course order. */
     number: number;
     priceCents: number;
+    /** A printed handout can be posted to students who own this unit. */
+    hasHandout: boolean;
     viewer: ViewerUnitState;
-    lessons: { id: string; title: string; isFreePreview: boolean; hasVideo: boolean }[];
+    lessons: {
+      id: string;
+      title: string;
+      isFreePreview: boolean;
+      hasVideo: boolean;
+      durationSeconds: number | null;
+      progress: LessonProgressInfo | null;
+    }[];
   }[];
 }
 

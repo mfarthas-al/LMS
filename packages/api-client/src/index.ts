@@ -1,4 +1,13 @@
 import type {
+  HandoutListQuery,
+  HandoutRequestRow,
+  ProfileUpdateInput,
+  RegisterFormInput,
+  StaffDetailsInput,
+  StudentDetailsInput,
+  UserProfile,
+  ViewerUnitState,
+  StudentFeed,
   ActivityEntry,
   ActivityQuery,
   Announcement,
@@ -29,15 +38,30 @@ import type {
   LessonFormInput,
   UnitInput,
   UnitUpdateInput,
+  ContinueWatchingItem,
   LearnLesson,
+  LessonProgressInfo,
   LoginInput,
   ManagedCourse,
   PlaybackGrant,
+  PlaybackProgressInput,
   PlaybackReportReason,
   YouTubeCheckResult,
   Paginated,
   RegisterInput,
   SessionInfo,
+  ExpenseList,
+  ExpenseListQuery,
+  ExpenseRow,
+  FinanceOverview,
+  FinanceRange,
+  PayoutListQuery,
+  PayoutMethod,
+  PayoutRow,
+  TeacherEarnings,
+  TeacherPaymentList,
+  TeacherPaymentsQuery,
+  TeacherStatement,
 } from '@lms/shared';
 
 export interface ApiClientOptions {
@@ -144,13 +168,18 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 /** Typed wrappers for the auth and admin account routes. */
 export function createAuthApi(api: ApiClient) {
   return {
-    register: (input: RegisterInput) => api.post<AuthResponse>('/auth/register', input),
+    register: (input: RegisterInput | RegisterFormInput) => api.post<AuthResponse>('/auth/register', input),
     login: (input: LoginInput) => api.post<AuthResponse>('/auth/login', input),
     refresh: (refreshToken?: string) =>
       api.post<AuthResponse>('/auth/refresh', refreshToken ? { refreshToken } : {}),
     logout: (refreshToken?: string) => api.post<void>('/auth/logout', refreshToken ? { refreshToken } : {}),
     me: () => api.get<AuthUser>('/auth/me'),
     changePassword: (input: ChangePasswordInput) => api.post<AuthUser>('/auth/change-password', input),
+    /** Own profile: phone, gender, grade, stream, medium, postal address. */
+    profile: () => api.get<UserProfile>('/me/profile'),
+    updateProfile: (input: ProfileUpdateInput) => api.patch<UserProfile>('/me/profile', input),
+    /** "Complete your profile". Returns the updated user (needsDetails false once done). */
+    completeDetails: (input: StudentDetailsInput | StaffDetailsInput) => api.post<AuthUser>('/me/details', input),
     sessions: () => api.get<SessionInfo[]>('/auth/sessions'),
     revokeSession: (id: string) => api.delete<void>(`/auth/sessions/${encodeURIComponent(id)}`),
 
@@ -227,7 +256,10 @@ export function createLearnApi(api: ApiClient) {
     lesson: (lessonId: string) => api.get<LearnLesson>(`/learn/lessons/${id(lessonId)}`),
     startPlayback: (lessonId: string, takeOver = false) =>
       api.post<PlaybackGrant>(`/learn/lessons/${id(lessonId)}/playback`, { takeOver }),
-    heartbeat: (playbackId: string) => api.post<void>(`/learn/playback/${id(playbackId)}/heartbeat`),
+    /** Keeps playback alive and reports the parts watched since the last call. */
+    heartbeat: (playbackId: string, progress: PlaybackProgressInput = {}) =>
+      api.post<{ progress: LessonProgressInfo | null }>(`/learn/playback/${id(playbackId)}/heartbeat`, progress),
+    continueWatching: () => api.get<ContinueWatchingItem[]>('/learn/continue'),
     stopPlayback: (playbackId: string) => api.delete<void>(`/learn/playback/${id(playbackId)}`),
     report: (playbackId: string, reason: PlaybackReportReason) =>
       api.post<void>(`/learn/playback/${id(playbackId)}/report`, { reason }),
@@ -239,6 +271,13 @@ export type LearnApi = ReturnType<typeof createLearnApi>;
 /** Course catalogue, enrollment and bank-slip payments (students), plus payment review (admins). */
 export function createEnrollApi(api: ApiClient) {
   return {
+    /** Students: ask for a unit's printed handout (fails with ADDRESS_REQUIRED without a profile address). */
+    requestHandout: (unitId: string) => api.post<NonNullable<ViewerUnitState['handout']>>(`/units/${id(unitId)}/handout`),
+    cancelHandout: (unitId: string) => api.delete<void>(`/units/${id(unitId)}/handout`),
+    /** Teachers (their subjects) and admins (all): handouts to post. */
+    handouts: (query: Partial<HandoutListQuery> = {}) => api.get<Paginated<HandoutRequestRow>>(`/handouts${queryString(query)}`),
+    markHandoutPosted: (requestId: string) => api.post<HandoutRequestRow>(`/handouts/${id(requestId)}/posted`),
+
     catalog: (query: Partial<CatalogQuery> = {}) =>
       api.get<Paginated<CatalogCourse>>(`/catalog/courses${queryString(query)}`),
     course: (courseId: string) => api.get<CatalogCourseDetail>(`/catalog/courses/${id(courseId)}`),
@@ -274,6 +313,11 @@ export function createCommunityApi(api: ApiClient) {
       api.patch<Announcement>(`/announcements/${id(announcementId)}`, input),
     removeAnnouncement: (announcementId: string) => api.delete<void>(`/announcements/${id(announcementId)}`),
 
+    /** Students: the dashboard "For you" cards (new lessons for their grade, upcoming seminars). */
+    feed: () => api.get<StudentFeed>('/me/feed'),
+    /** Students: close a "For you" card by its key. */
+    dismissFeedCard: (key: string) => api.post<void>('/me/feed/dismiss', { key }),
+
     /** Admins only. */
     activity: (query: Partial<ActivityQuery> = {}) =>
       api.get<Paginated<ActivityEntry>>(`/admin/activity${queryString(query)}`),
@@ -286,3 +330,54 @@ export function createCommunityApi(api: ApiClient) {
 }
 
 export type CommunityApi = ReturnType<typeof createCommunityApi>;
+
+/**
+ * Money. Teacher routes always return the signed-in teacher's own figures; admin routes are for
+ * the super admin. Amounts in requests are rupees as typed; everything returned is in cents.
+ */
+export function createFinanceApi(api: ApiClient) {
+  return {
+    // teacher (own figures)
+    earnings: (range: Partial<FinanceRange> = {}) => api.get<TeacherEarnings>(`/teacher/earnings${queryString(range)}`),
+    teacherPayments: (query: Partial<TeacherPaymentsQuery> = {}) =>
+      api.get<TeacherPaymentList>(`/teacher/payments${queryString(query)}`),
+    myStatement: (range: Partial<FinanceRange> = {}) => api.get<TeacherStatement>(`/teacher/statement${queryString(range)}`),
+
+    // super admin
+    overview: (range: Partial<FinanceRange> = {}) => api.get<FinanceOverview>(`/admin/finance${queryString(range)}`),
+    setTeacherShare: (teacherId: string, sharePercent: number | null) =>
+      api.put<void>(`/admin/teachers/${encodeURIComponent(teacherId)}/share`, { sharePercent }),
+    setCourseShare: (courseId: string, teacherSharePercent: number | null) =>
+      api.put<void>(`/admin/courses/${encodeURIComponent(courseId)}/share`, { teacherSharePercent }),
+    teacherStatement: (teacherId: string, range: Partial<FinanceRange> = {}) =>
+      api.get<TeacherStatement>(`/admin/teachers/${encodeURIComponent(teacherId)}/statement${queryString(range)}`),
+    payouts: (query: Partial<PayoutListQuery> = {}) => api.get<Paginated<PayoutRow>>(`/admin/payouts${queryString(query)}`),
+    recordPayout: (input: PayoutForm) => api.post<PayoutRow>('/admin/payouts', input),
+    adjustPayout: (input: PayoutAdjustmentForm) => api.post<PayoutRow>('/admin/payouts/adjustments', input),
+    expenses: (query: Partial<ExpenseListQuery> = {}) => api.get<ExpenseList>(`/admin/expenses${queryString(query)}`),
+    /** Fields: category, amount, spentOn, description; optional file "receipt". */
+    addExpense: (form: FormData) => api.post<ExpenseRow>('/admin/expenses', form),
+    updateExpense: (id: string, form: FormData) => api.patch<ExpenseRow>(`/admin/expenses/${encodeURIComponent(id)}`, form),
+    deleteExpense: (id: string) => api.delete<void>(`/admin/expenses/${encodeURIComponent(id)}`),
+    receipt: (id: string) => api.getBlob(`/admin/expenses/${encodeURIComponent(id)}/receipt`),
+  };
+}
+
+/** What the payout forms send (rupees as typed). */
+export interface PayoutForm {
+  teacherId: string;
+  amount: string;
+  method: PayoutMethod;
+  reference?: string;
+  paidOn: string;
+  note?: string;
+}
+export interface PayoutAdjustmentForm {
+  teacherId: string;
+  adjustsId?: string;
+  amount: string;
+  paidOn: string;
+  note: string;
+}
+
+export type FinanceApi = ReturnType<typeof createFinanceApi>;

@@ -1,14 +1,15 @@
 'use client';
 
-import { formatLkr, type CourseSummary, type TeacherOverview } from '@lms/shared';
-import { ArrowRight, BookOpen, CheckCircle2, Circle, FolderPlus, GraduationCap, Layers, PlayCircle, Plus, Send, Users } from 'lucide-react';
+import { formatLkr, type CourseSummary, type TeacherEarnings, type TeacherOverview } from '@lms/shared';
+import { ArrowRight, BookOpen, CheckCircle2, Circle, FolderPlus, GraduationCap, HandCoins, Layers, PlayCircle, Plus, Send, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Alert, Badge, buttonClass, EmptyState, SectionHeader, Skeleton, StatCard } from '@/components/ui';
 import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
 import { CourseCover } from '@/features/courses/components/CourseCover';
-import { communityApi, coursesApi } from '@/lib/api';
+import { rangeDays, rs } from '@/features/finance/shared';
+import { communityApi, coursesApi, financeApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +20,11 @@ export default function Page() {
   const [data, setData] = useState<Overview | null>(null);
   const [students, setStudents] = useState<TeacherOverview | null>(null);
   const [error, setError] = useState('');
+  const [money, setMoney] = useState<TeacherEarnings | null>(null);
+
+  useEffect(() => {
+    financeApi.earnings(rangeDays({ preset: 'this_month' })).then(setMoney, () => setMoney(null));
+  }, []);
 
   useEffect(() => {
     communityApi.teacherOverview().then(setStudents, () => setStudents({ students: 0, enrollments: 0 }));
@@ -89,6 +95,33 @@ export default function Page() {
           !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[7.5rem] rounded-2xl" />)
         )}
       </div>
+
+      {/* Money this month */}
+      {money && (
+        <Link
+          href="/teacher/earnings"
+          className="group mt-4 flex flex-col gap-3 rounded-3xl bg-white p-5 ring-1 ring-black/[0.05] transition hover:ring-brand-600/20 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <HandCoins className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <p className="text-sm text-slate-500">Your share this month</p>
+              <p className="text-xl font-bold tabular-nums text-brand-600">{rs(money.earnedCents)}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-6 text-sm">
+            <div>
+              <p className="text-slate-500">Balance due to you</p>
+              <p className="font-semibold tabular-nums text-slate-900">{rs(money.balanceCents)}</p>
+            </div>
+            <span className="inline-flex items-center gap-1 font-semibold text-brand-600">
+              Earnings <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" aria-hidden />
+            </span>
+          </div>
+        </Link>
+      )}
 
       <div className="mt-10 grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Recent courses */}

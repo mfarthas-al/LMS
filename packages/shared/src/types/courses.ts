@@ -35,6 +35,8 @@ export interface ManagedLesson {
   position: number;
   isFreePreview: boolean;
   youtubeVideoId: string | null;
+  /** Video length, once known (YouTube Data API). */
+  durationSeconds: number | null;
 }
 
 export interface ManagedUnit {
@@ -42,6 +44,8 @@ export interface ManagedUnit {
   title: string;
   position: number;
   priceCents: number;
+  /** A printed handout can be posted to students who bought it. */
+  hasHandout: boolean;
   lessons: ManagedLesson[];
 }
 

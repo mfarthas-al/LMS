@@ -9,6 +9,149 @@ changed or deployed.
 
 ---
 
+## 2026-12-11 — Teacher earnings, finance and Explore by stream
+
+Local only (branch `feat/student-feed`, test database), not released yet. From the "LMS Feature
+Proposal" PDF; instalments and messaging are left for later.
+
+- **Teacher share:** every teacher gets **80%** by default. The super admin can set a different share
+  per teacher and per subject (a subject's own share wins). The share is taken from the full price;
+  gateway or bank charges are recorded as expenses. When a slip is approved, the teacher, the share %
+  and the rupee amount are **saved on the payment**, so changing a share later never changes past
+  figures. Existing approved payments were filled in at 80%.
+- **Teachers** (new "Money" menu): **Earnings** (students paid, your share, paid to you, balance due,
+  a monthly chart and earnings by subject), **Payments** (only their own subjects, filters by status,
+  subject, dates and search, CSV export) and a **printable statement** (save as PDF from the print
+  dialog). A strip on the teacher dashboard shows this month's share and the balance due.
+- **Super admin only** (new "Finance" menu; other admins keep slip review and don't see it):
+  - **Overview:** gross income (approved payments only), teachers' share, commission, expenses,
+    net profit, paid to teachers and due to teachers, a monthly chart, per-teacher and per-subject
+    tables, share editing, CSV export.
+  - **Teacher payouts:** record money sent to a teacher. Payouts can't be edited or deleted; a
+    mistake gets a correcting entry (negative or positive) linked to the original.
+  - **Expenses:** categories (hosting, video, staff, marketing, bank charges, other), optional receipt
+    (JPG, PNG or PDF, checked like payment slips), edit, delete (hidden, kept for the books), CSV.
+  - **Teacher statement:** the same printable statement for any teacher.
+  - Every finance action is in the activity log; those entries are hidden from regular admins and
+    from subject activity that teachers see.
+- **Rules:** due to teacher = everything earned − everything paid (all time); commission = gross −
+  teachers' share; net profit = commission − expenses. Reports use Sri Lanka dates.
+- **Explore:** filter by grade or A/L stream, and sort by **most popular** (students with access,
+  the default), newest, price or name. **My subjects** is grouped by grade / A/L stream, sortable by
+  name or how much is watched.
+- New tables `TeacherPayout` and `Expense`, new share columns on users, subjects and payments
+  (migration `20261212100000_teacher_finance`). 10 new tests (the money rules, a teacher seeing only
+  their own figures, share snapshot, Sri Lanka dates); 108 API tests pass.
+- Checked in the browser (test database): as the super admin, a test payout of Rs. 2,000, a −500
+  correction and a Rs. 1,500 hosting expense all updated the overview, and Nimal's statement showed
+  earned 5,200 / paid 1,500 / due 3,700. As the teacher, Earnings and Payments showed the same
+  figures and the admin finance routes were refused. As a student, the stream filter and My subjects
+  grouping worked. Fixed on the way: pop-up forms sat under the top bar on phones, and filter
+  dropdowns opened behind the subject cards.
+
+## 2026-12-11 — Vercel deploys fixed (skip rule)
+
+- The live site still showed the old ocean-blue design: Vercel's "skip this build" rule compared
+  against the wrong commit and skipped real changes. The rule now compares with the last deployed
+  commit. Pushed to main (commit 287bd2e); the live site shows the white cards design.
+
+## 2026-12-11 — Video lengths and watching progress
+
+Local only (branch `feat/student-feed`, test database), not released yet.
+
+- **Video lengths:** read from the YouTube Data API (`YOUTUBE_API_KEY`, optional). Looked up when a
+  teacher saves a lesson; older lessons are filled in the next time their subject is opened. Without
+  a key the player reports the length the first time someone watches. Shown on lessons (4:05),
+  units, subject pages and subject cards.
+- **Progress (students only):** the player sends the parts of the video really played with each
+  heartbeat (every 5 s). Skipping ahead doesn't count, and the server ignores claims of watching
+  faster than 2× real time. A lesson is **complete at 90% watched** and stays complete.
+- Students see a tick on watched lessons, a small bar on part-watched ones, "3 of 12 watched" on the
+  subject page, lesson page and My subjects cards, and a **Continue watching** row on the dashboard.
+  Lessons **resume** where the student stopped.
+- Teachers and admins don't see students' progress yet (decided: students only for now).
+- New table `LessonProgress` and column `Lesson.durationSeconds` (migration
+  `20261211120000_lesson_progress`). 13 new tests; 99 API tests pass.
+- Render: `YOUTUBE_API_KEY` must be set in the API's environment settings there too.
+- Checked in the browser as a demo student: progress recorded while playing, skipping ahead not
+  counted, completion at 91% with the "Watched" badge appearing live, resume from the last
+  position, and Continue watching on the dashboard.
+
+## 2026-12-11 — Render build fixed (pnpm install)
+
+- Render's API build started failing: its global npm folder became read-only, so
+  `npm install -g pnpm` stopped working. The build now installs pnpm into a `.tools` folder
+  inside the project and the start command uses that copy. Pushed to main (commit 4baecaf).
+- Render takes its build and start commands from the dashboard (Settings), not from render.yaml,
+  so the new commands were pasted there as well. Deployed; the live API health check is OK.
+
+## 2026-12-10 — Grade, medium and address on sign-up; printed handouts by post
+
+**Local only, branch `feat/student-feed`, tested on the Neon `dev` database — not released.**
+
+- **Sign-up** now asks for full name, email, password, **mobile number** and **gender** (everyone),
+  and for students also **grade** (Grade 1-11, or A/L), **A/L stream** (A/L only) and **medium**
+  (Sinhala / Tamil / English). Grades 10 and 11 see O/L subjects; grades 1-9 see their own grade.
+- **Grade moves up by itself** every January. After grade 11 a student becomes A/L and is asked for
+  their stream the next time they sign in.
+- **Complete your profile:** accounts that don't have these details yet (made before this change,
+  Google sign-ups later, or the mobile app until it's updated) are asked once, right after signing in.
+- **Profile page:** name, phone, gender, grade, stream and medium can be changed; students can add a
+  **postal address** (street, area, city, district from the 25 districts, postal code). Only the
+  student and staff see it, and the activity trail records that it changed, never the address itself.
+- **Right subjects for each student:** "For you" cards and Explore's new **For my grade** filter
+  show subjects of the student's grade (A/L: their stream or common subjects) in **their medium**.
+  The English language subject shows for every medium. "All subjects" still shows everything.
+- **Subjects for grades 1-9:** teachers can pick Grade 1-9 as well as O/L and A/L. Grade 1-9
+  subjects have no exam year ("Maths · Grade 7 · Tamil"). Announcements and seminars can also be
+  aimed at one grade.
+- **Printed handouts:** a teacher ticks **Printed handout** on a unit. A student who owns that unit
+  sees **I need the handout**. Without an address they're told to add one in their profile (and are
+  brought back afterwards). The address is copied onto the request. Teachers (their subjects) and
+  admins (all) get a **Handouts** page: requests to post, oldest first, with address and phone,
+  **Mark as posted**, **Copy address** and **Print list**. The student then sees "posted on …".
+  Postage is free for now (no payment step).
+- Database: migration `20261210170000_student_profile` (user details and address, unit handout flag,
+  handout requests). Existing A/L students keep A/L; O/L students are asked for grade 10 or 11.
+- API: `GET/PATCH /me/profile`, `POST /me/details`, `POST/DELETE /units/:id/handout`,
+  `GET /handouts`, `POST /handouts/:id/posted`, `GET /catalog/courses?forMe=true`.
+- **Form polish:** errors show after the first "Create account" and then disappear by themselves as
+  soon as each field is right (also on Complete your profile, Personal details and Postal address).
+  Gender, grade, medium, stream and district use a new styled dropdown that matches the text fields
+  (rounded white menu, sky highlight, coral tick, notes like "O/L subjects" under grade 10 and 11,
+  keyboard and type-to-jump support, opens upwards when there's no room below).
+  The same dropdown now replaces every plain one in the app: subject form (teacher, grade/level,
+  stream, medium), "Who is it for?" on announcements, role when creating a user, the activity and
+  "My students" filters, the small "Move to…" pickers on units and lessons, and the video speed
+  picker (dark version, opens upwards).
+- 17 new tests (86 in total). The mobile app still signs up the old way and works; its users are
+  asked for the new details on the website until the app gets the same form.
+
+## 2026-12-10 — "For you" on the student dashboard: new lessons and seminars
+
+**Local only, branch `feat/student-feed`, tested on the Neon `dev` database — not released.**
+Students no longer have to open Announcements to find out what's new for them.
+
+- **New lessons for their grade.** When a teacher publishes a lesson with a video (or publishes a
+  whole subject), students whose level matches (O/L, or A/L with the same stream), and students who
+  own that subject, get a card on their dashboard: "2 new lessons" / "New subject", the subject, the
+  newest lessons (with numbers like 3.4) and a link. No dates to fill in — it happens on publish.
+- **Seminars / special classes.** Announcements now have a type: *Announcement* or *Seminar / special
+  class*. A seminar has a date, a start time (Sri Lanka time) and an optional join link (https only).
+  Upcoming seminars show as dark cards on the dashboard with "Today" / "Tomorrow" / "In 3 days", and
+  on the calendar (coral marks on the day, list of upcoming seminars beside it).
+- **Who it's for.** Every announcement or seminar can be for everyone, O/L only, A/L only, or one A/L
+  stream. Students only see the ones meant for them (announcements page, dashboard and calendar);
+  teachers and admins see all, with a "who it's for" label.
+- **Close a card.** Every card has a ✕. A closed seminar stays closed; a closed subject card only
+  comes back if more lessons are published later. Lesson cards also go away by themselves after
+  14 days.
+- Database: lessons record when they first went live (`publishedAt`, filled in for existing lessons);
+  announcements gain type, date, link and audience; a new table remembers closed cards.
+  Migration `20261210150000_student_feed`.
+- API: `GET /me/feed` and `POST /me/feed/dismiss` (students); `GET /announcements?kind=SEMINAR&from=…`.
+- 7 new tests (69 in total).
+
 ## 2026-12-10 — Save icon is a bookmark
 
 **Released 2026-12-10.** "Save subject" now uses a bookmark icon like Instagram's save (outline, filled

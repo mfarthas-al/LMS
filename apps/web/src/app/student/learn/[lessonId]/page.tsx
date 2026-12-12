@@ -1,12 +1,14 @@
 'use client';
 
-import type { LearnLesson } from '@lms/shared';
-import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Lock, PlayCircle, ShieldAlert, VideoOff } from 'lucide-react';
+import type { LearnLesson, LessonProgressInfo } from '@lms/shared';
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock, FileText, Lock, PlayCircle, ShieldAlert, VideoOff } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert, Badge, buttonClass, Skeleton } from '@/components/ui';
 import { SecureYouTubePlayer } from '@/components/video-player/SecureYouTubePlayer';
+import { countDone, formatClock, LessonProgressMark, ProgressBar } from '@/features/progress/progress';
+import { formatDuration } from '@/features/extras/widgets';
 import { learnApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
@@ -21,6 +23,20 @@ export default function Page() {
     setError('');
     learnApi.lesson(lessonId).then(setData, (err) => setError(apiErrors(err).message));
   }, [lessonId]);
+
+  /** The player reports progress as the student watches: update the page without reloading. */
+  function onProgress(progress: LessonProgressInfo) {
+    setData((d) =>
+      d && {
+        ...d,
+        lesson: { ...d.lesson, progress },
+        units: d.units.map((u) => ({
+          ...u,
+          lessons: u.lessons.map((l) => (l.id === d.lesson.id ? { ...l, progress } : l)),
+        })),
+      },
+    );
+  }
 
   if (error) {
     return (
@@ -54,6 +70,11 @@ export default function Page() {
   const prev = flat.slice(0, Math.max(index, 0)).reverse().find((l) => !l.locked);
   const next = flat.slice(index + 1).find((l) => !l.locked);
   const unitIndex = units.findIndex((u) => u.lessons.some((l) => l.id === lesson.id));
+  // Progress only for students who can watch: count the video lessons open to them.
+  const watchable = flat.filter((l) => !l.locked && l.hasVideo);
+  const done = countDone(watchable);
+  const showProgress = access !== 'staff' && watchable.length > 0;
+  const length = formatDuration(lesson.durationSeconds);
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_21rem]">
@@ -74,8 +95,23 @@ export default function Page() {
               </span>
             )}
             {access === 'free_preview' && <Badge tone="brand">Free preview</Badge>}
+            {lesson.progress?.completed && (
+              <Badge tone="green">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                Watched
+              </Badge>
+            )}
           </div>
           <h1 className="mt-1.5 text-xl font-semibold leading-snug sm:text-2xl">{lesson.title}</h1>
+          {length && (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-slate-500">
+              <Clock className="h-3.5 w-3.5" aria-hidden />
+              {length}
+              {lesson.progress && !lesson.progress.completed && lesson.progress.percent > 0 && (
+                <span className="text-slate-400">· {lesson.progress.percent}% watched</span>
+              )}
+            </p>
+          )}
         </div>
 
         {/* Player */}
@@ -93,7 +129,7 @@ export default function Page() {
             </div>
           ) : lesson.hasVideo ? (
             // key: a fresh player (and playback grant) per lesson
-            <SecureYouTubePlayer key={lesson.id} lessonId={lesson.id} title={lesson.title} />
+            <SecureYouTubePlayer key={lesson.id} lessonId={lesson.id} title={lesson.title} onProgress={onProgress} />
           ) : (
             <div className="flex aspect-video flex-col items-center justify-center gap-3 text-sm text-white/65">
               <VideoOff className="h-6 w-6" aria-hidden />
@@ -153,6 +189,19 @@ export default function Page() {
           <p className="mt-0.5 text-xs text-slate-500">
             {flat.length} lessons · by {course.teacherName}
           </p>
+          {showProgress && (
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-600">
+                  {done} of {watchable.length} watched
+                </span>
+                <span className="font-semibold tabular-nums text-slate-500">
+                  {Math.round((done / watchable.length) * 100)}%
+                </span>
+              </div>
+              <ProgressBar percent={(done / watchable.length) * 100} label="Subject progress" />
+            </div>
+          )}
         </div>
         <ol className="scrollbar-thin max-h-[70vh] overflow-y-auto p-2">
           {units.map((u, ui) => (
@@ -172,13 +221,28 @@ export default function Page() {
                         )}
                         aria-hidden
                       >
-                        {l.locked ? <Lock className="h-3 w-3" /> : <PlayCircle className="h-3.5 w-3.5" />}
+                        {l.locked ? (
+                          <Lock className="h-3 w-3" />
+                        ) : l.progress?.completed && !current ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        ) : (
+                          <PlayCircle className="h-3.5 w-3.5" />
+                        )}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">
-                        <span className="mr-1.5 tabular-nums opacity-60">{ui + 1}.{li + 1}</span>
-                        {l.title}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          <span className="mr-1.5 tabular-nums opacity-60">{ui + 1}.{li + 1}</span>
+                          {l.title}
+                        </span>
+                        {l.progress && !l.progress.completed && l.progress.percent > 0 && (
+                          <ProgressBar percent={l.progress.percent} label={`${l.title} progress`} className="mt-1 h-1" />
+                        )}
                       </span>
                       {l.isFreePreview && !l.locked && access !== 'enrolled' && <Badge tone="brand">Free</Badge>}
+                      {l.progress?.completed && current && <LessonProgressMark progress={l.progress} />}
+                      {formatClock(l.durationSeconds) && (
+                        <span className="shrink-0 text-xs tabular-nums text-slate-400">{formatClock(l.durationSeconds)}</span>
+                      )}
                     </>
                   );
                   return (

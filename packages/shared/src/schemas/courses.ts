@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LEVELS, MAX_DISCOUNT_PERCENT, MAX_PRICE_CENTS, MEDIUMS, STREAMS } from '../constants/courses';
+import { isExamLevel, LEVELS, MAX_DISCOUNT_PERCENT, MAX_PRICE_CENTS, MEDIUMS, STREAMS } from '../constants/courses';
 import { parseYouTubeId } from '../utils/youtube';
 
 /** Optional free text: blank becomes null so it can clear a saved value. */
@@ -29,14 +29,15 @@ const required = (label: string, max: number) =>
 
 /**
  * A subject (stored as a Course). It has no typed title: the name is built from subject, level,
- * exam year and medium (see subjectName), so those four are required.
+ * exam year and medium (see subjectName). The exam year is required for O/L and A/L only; grade 1-9
+ * subjects have none.
  */
 const courseFields = {
   description: optionalText(5000),
-  grade: required('exam year', 50),
+  grade: z.string().trim().max(50, 'At most 50 characters').transform((v) => v || null).nullable().optional(),
   subject: required('subject', 80),
   medium: z.enum(MEDIUMS, { error: 'Choose the medium' }),
-  level: z.enum(LEVELS, { error: 'Choose O/L or A/L' }),
+  level: z.enum(LEVELS, { error: 'Choose the grade or level' }),
   /** A/L only. The API clears it when the course is not A/L. */
   stream: z.enum(STREAMS).nullable().optional(),
   /** "Buy all units" discount. The course price itself is worked out from its unit prices. */
@@ -56,7 +57,11 @@ const priceCents = z
 /** Admins only: which teacher owns the course. Ignored for teachers (they always own what they create). */
 const teacherId = z.string().trim().min(1, 'Choose a teacher').max(64);
 
-export const courseCreateSchema = z.object({ ...courseFields, discountPercent: courseFields.discountPercent.default(0), teacherId: teacherId.optional() });
+export const courseCreateSchema = z
+  .object({ ...courseFields, discountPercent: courseFields.discountPercent.default(0), teacherId: teacherId.optional() })
+  .superRefine((v, ctx) => {
+    if (isExamLevel(v.level) && !v.grade) ctx.addIssue({ code: 'custom', path: ['grade'], message: 'Enter the exam year' });
+  });
 export const courseUpdateSchema = z.object({ ...courseFields, teacherId }).partial();
 export const coursePublishSchema = z.object({ isPublished: z.boolean() });
 
@@ -67,8 +72,8 @@ export const courseListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-/** A unit is what students buy: it has its own price (0 = free). */
-export const unitSchema = z.object({ title: numberedTitle('Units'), priceCents });
+/** A unit is what students buy: it has its own price (0 = free). It may come with a printed handout. */
+export const unitSchema = z.object({ title: numberedTitle('Units'), priceCents, hasHandout: z.boolean().optional() });
 export const unitUpdateSchema = unitSchema.partial();
 
 /** A YouTube link or bare ID → its video ID. Blank removes the video. */

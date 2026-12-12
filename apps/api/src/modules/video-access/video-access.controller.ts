@@ -2,8 +2,10 @@ import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Pos
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
+  playbackProgressSchema,
   playbackReportSchema,
   playbackStartSchema,
+  type PlaybackProgressInput,
   type PlaybackReportReason,
   type PlaybackStartInput,
 } from '@lms/shared';
@@ -16,7 +18,9 @@ import { VideoAccessService } from './video-access.service';
  * Lesson viewing (any signed-in role; access is decided per lesson in VideoAccessService):
  *   GET    /learn/lessons/:id                     lesson + course outline (no video IDs)
  *   POST   /learn/lessons/:id/playback            { takeOver? } → playback grant with the video ID
- *   POST   /learn/playback/:playbackId/heartbeat  keep alive; 409 = another device took over
+ *   GET    /learn/continue                        student's unfinished lessons
+ *   POST   /learn/playback/:playbackId/heartbeat  { position?, duration?, ranges? } keep alive and
+ *                                                 record progress; 409 = another device took over
  *   DELETE /learn/playback/:playbackId            stop
  *   POST   /learn/playback/:playbackId/report     { reason } player detected tampering
  * Responses are never cached.
@@ -24,6 +28,13 @@ import { VideoAccessService } from './video-access.service';
 @Controller('learn')
 export class VideoAccessController {
   constructor(private readonly video: VideoAccessService) {}
+
+  /** Students' started-but-unfinished lessons, for "Continue watching". */
+  @Get('continue')
+  @Header('Cache-Control', 'no-store')
+  continueWatching(@CurrentUser() actor: RequestUser) {
+    return this.video.continueWatching(actor);
+  }
 
   @Get('lessons/:id')
   @Header('Cache-Control', 'no-store')
@@ -46,11 +57,17 @@ export class VideoAccessController {
 
   // Every 5 s per watching student: exempt from the per-IP limit, or a school sharing one IP would
   // hit it. Still requires a signed-in user and only touches that user's own playback slot.
+  // Body (optional): the parts watched since the last heartbeat; returns the lesson's progress.
   @SkipThrottle()
   @Post('playback/:playbackId/heartbeat')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  heartbeat(@CurrentUser() actor: RequestUser, @Param('playbackId') playbackId: string) {
-    return this.video.heartbeat(actor, playbackId);
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async heartbeat(
+    @CurrentUser() actor: RequestUser,
+    @Param('playbackId') playbackId: string,
+    @Body(new ZodValidationPipe(playbackProgressSchema)) body: PlaybackProgressInput,
+  ) {
+    return { progress: await this.video.heartbeat(actor, playbackId, body ?? {}) };
   }
 
   @Delete('playback/:playbackId')

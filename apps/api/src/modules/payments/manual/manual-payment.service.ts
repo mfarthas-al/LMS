@@ -28,6 +28,7 @@ import { AuditService } from '../../audit/audit.service';
 import { EnrollmentsService } from '../../enrollments/enrollments.service';
 import { StorageService } from '../../storage/storage.service';
 import { inspectSlip } from './slip-inspector';
+import { shareSnapshot } from '../../finance/share';
 
 const rowInclude = {
   course: { select: { id: true, title: true } },
@@ -223,6 +224,11 @@ export class ManualPaymentService {
         data: { status: 'SUCCESS', reviewedById: actor.id, reviewedAt: new Date(), rejectReason: null },
       });
       if (count === 0) throw await this.notReviewable(tx, paymentId);
+      const approved = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { courseId: true, amountCents: true } });
+      if (approved.courseId) {
+        // Fix the teacher's share now, so later share changes never rewrite this payment.
+        await tx.payment.update({ where: { id: paymentId }, data: await shareSnapshot(tx, approved.courseId, approved.amountCents) });
+      }
       const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: rowInclude });
       if (p.unitId) {
         await this.enrollments.grantUnit(tx, p.studentId, p.unitId, p.id);

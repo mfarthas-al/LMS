@@ -31,12 +31,15 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Dropdown } from '@/components/Dropdown';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Alert, Avatar, Badge, Button, EmptyState, Field, Skeleton } from '@/components/ui';
 import { ActivityFeed } from '@/features/admin/components/ActivityFeed';
 import { coursesApi } from '@/lib/api';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
+import { formatDuration } from '@/features/extras/widgets';
+import { formatClock } from '@/features/progress/progress';
 import { CourseCover } from './CourseCover';
 import { useTeacherOptions } from '../hooks/useTeacherOptions';
 import { CourseDetailsForm, toCents } from './CourseDetailsForm';
@@ -440,10 +443,12 @@ function UnitCard({
   const [playing, setPlaying] = useState<string | null>(null);
   const renaming = editing?.kind === 'unit' && editing.unitId === unit.id;
   const adding = editing?.kind === 'new-lesson' && editing.unitId === unit.id;
+  const unitLength = formatDuration(unit.lessons.reduce((n, l) => n + (l.durationSeconds ?? 0), 0));
 
+  // No overflow-hidden on the card: the "move to" menus open outside it.
   return (
-    <div className="overflow-hidden surface">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-4 py-3 sm:px-5">
+    <div className="surface">
+      <div className="flex flex-wrap items-center gap-3 rounded-t-3xl border-b border-slate-200/70 bg-slate-50/60 px-4 py-3 sm:px-5">
         {renaming ? (
           <div className="flex-1">
             <UnitForm
@@ -463,8 +468,11 @@ function UnitCard({
             <div className="min-w-[10rem] flex-1">
               <h3 className="break-words text-lg font-bold tracking-tight text-brand-600">{unit.title}</h3>
               <p className="text-xs text-slate-500">
-                {unit.lessons.length} lesson{unit.lessons.length === 1 ? '' : 's'} ·{' '}
+                {unit.lessons.length} lesson{unit.lessons.length === 1 ? '' : 's'}
+                {unitLength && ` · ${unitLength}`}{' '}
+                ·{' '}
                 <span className="font-semibold text-slate-700">{unit.priceCents === 0 ? 'Free' : formatLkr(unit.priceCents)}</span>
+                {unit.hasHandout && ' · printed handout'}
               </p>
             </div>
             {edit && (
@@ -537,8 +545,11 @@ function UnitCard({
                   ) : (
                     <p className="line-clamp-2 text-sm font-medium text-slate-900 sm:line-clamp-1">{lesson.title}</p>
                   )}
-                  {(lesson.isFreePreview || !lesson.youtubeVideoId) && (
-                    <div className="mt-1 flex flex-wrap gap-1.5">
+                  {(lesson.isFreePreview || !lesson.youtubeVideoId || formatClock(lesson.durationSeconds)) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {lesson.youtubeVideoId && formatClock(lesson.durationSeconds) && (
+                        <span className="text-xs tabular-nums text-slate-500">{formatClock(lesson.durationSeconds)}</span>
+                      )}
                       {lesson.isFreePreview && <Badge tone="brand">Free preview</Badge>}
                       {!lesson.youtubeVideoId && (
                         <Badge tone="amber" dot>
@@ -615,19 +626,20 @@ function UnitForm({
   onSubmit,
   onCancel,
 }: {
-  initial?: { title: string; priceCents: number };
+  initial?: { title: string; priceCents: number; hasHandout: boolean };
   submitLabel: string;
   onSubmit: (input: UnitInput) => Promise<void>;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
+  const [hasHandout, setHasHandout] = useState(initial?.hasHandout ?? false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { data, errors } = validate(unitSchema, { title, priceCents: toCents(price) });
+    const { data, errors } = validate(unitSchema, { title, priceCents: toCents(price), hasHandout });
     setErrors(errors);
     if (!data) return;
     setLoading(true);
@@ -636,35 +648,49 @@ function UnitForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
-      <Field
-        label="Unit title"
-        placeholder="e.g. Data Representation"
-        hint="No need to type “Unit 1” — numbers are added automatically."
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        error={errors.title}
-        className="flex-1"
-        autoFocus
-      />
-      <Field
-        label="Price (LKR)"
-        inputMode="decimal"
-        placeholder="e.g. 1500"
-        hint="0 = free unit"
-        value={price}
-        onChange={(e) => setPrice(e.target.value)}
-        error={errors.priceCents}
-        className="sm:w-36"
-      />
-      <div className="flex gap-2 sm:mt-[1.6rem]">
-        <Button type="submit" loading={loading}>
-          {submitLabel}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
+    <form onSubmit={submit} className="space-y-3" noValidate>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <Field
+          label="Unit title"
+          placeholder="e.g. Data Representation"
+          hint="No need to type “Unit 1” — numbers are added automatically."
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          error={errors.title}
+          className="flex-1"
+          autoFocus
+        />
+        <Field
+          label="Price (LKR)"
+          inputMode="decimal"
+          placeholder="e.g. 1500"
+          hint="0 = free unit"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          error={errors.priceCents}
+          className="sm:w-36"
+        />
+        <div className="flex gap-2 sm:mt-[1.6rem]">
+          <Button type="submit" loading={loading}>
+            {submitLabel}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
       </div>
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={hasHandout}
+          onChange={(e) => setHasHandout(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+        />
+        <span>
+          <span className="font-medium">Printed handout</span>
+          <span className="block text-xs text-slate-500">Students who buy this unit can ask for a printed copy to be posted to them.</span>
+        </span>
+      </label>
     </form>
   );
 }
@@ -687,20 +713,20 @@ function PositionSelect({
 }) {
   if (count < 2) return null;
   return (
-    <select
-      aria-label={label}
-      title={label}
-      value={index}
+    <Dropdown
+      label={label}
+      size="sm"
+      align="right"
+      className="mr-1"
+      value={String(index)}
       disabled={disabled}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="mr-1 h-8 rounded-md border border-slate-200 bg-white px-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30 disabled:opacity-40"
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <option key={i} value={i}>
-          {i === index ? `${noun} ${i + 1}` : `Move to ${i + 1}`}
-        </option>
-      ))}
-    </select>
+      buttonText={`${noun} ${index + 1}`}
+      onChange={(v) => onChange(Number(v))}
+      options={Array.from({ length: count }, (_, i) => ({
+        value: String(i),
+        label: i === index ? `${noun} ${i + 1} (here)` : `Move to ${i + 1}`,
+      }))}
+    />
   );
 }
 

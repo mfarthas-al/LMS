@@ -10,6 +10,7 @@ import {
 } from '@lms/shared';
 import { Check, Copy, KeyRound, Mail, Power, PowerOff, User, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Dropdown } from '@/components/Dropdown';
 import { useAuth } from '@/components/auth/AuthProvider';
 import {
   Alert,
@@ -22,7 +23,6 @@ import {
   Pagination,
   SearchInput,
   Segmented,
-  Select,
   Skeleton,
   Table,
   tableHeadClass,
@@ -232,13 +232,13 @@ function CreateUserForm({
           error={errors.email}
           required
         />
-        <Select label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          {roles.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABEL[r]}
-            </option>
-          ))}
-        </Select>
+        <Dropdown
+          label="Role"
+          value={role}
+          onChange={setRole}
+          options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+          className="sm:w-48"
+        />
         <Button type="submit" loading={loading} className="sm:mt-[1.6rem]">
           Create account
         </Button>

@@ -9,13 +9,19 @@ services:
     branch: main
     # Node version comes from .nvmrc (24). pnpm version from package.json "packageManager".
     # --prod=false: NODE_ENV=production would otherwise skip devDependencies (prisma CLI, tsc, nest).
+    # Render's global npm folder is read-only, so pnpm is installed into ./.tools inside the
+    # project (kept for the start command too) instead of with `npm install -g`.
     buildCommand: >-
-      npm install -g pnpm@9.15.0 &&
+      npm install --no-save --prefix ./.tools pnpm@9.15.0 &&
+      export PATH="$PWD/.tools/node_modules/.bin:$PATH" &&
       pnpm install --frozen-lockfile --prod=false &&
       pnpm --filter @lms/api prisma:generate &&
       pnpm turbo run build --filter=@lms/api
     # Free plan has no pre-deploy step, so migrations run at start (they are a no-op when up to date).
-    startCommand: pnpm --filter @lms/api prisma:deploy && pnpm --filter @lms/api start
+    startCommand: >-
+      export PATH="$PWD/.tools/node_modules/.bin:$PATH" &&
+      pnpm --filter @lms/api prisma:deploy &&
+      pnpm --filter @lms/api start
     healthCheckPath: /api/v1/health
     # Only redeploy when the API or the shared packages change.
     buildFilter:

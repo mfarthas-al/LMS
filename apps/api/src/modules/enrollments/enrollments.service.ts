@@ -1,10 +1,14 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   bundlePriceCents,
   type CatalogCourse,
+  type CourseProgress,
+  type LessonProgressInfo,
   type CatalogCourseDetail,
   type CatalogQuery,
+  type CatalogSort,
+  type HandoutStatus,
   type Medium,
   type Stream,
   type Level,
@@ -13,8 +17,10 @@ import {
   type ViewerUnitState,
 } from '@lms/shared';
 import { activeEnrollment, studentCountsByCourse } from '../../common/course-access';
+import { subjectsForStudent } from '../../common/student-match';
 import type { RequestUser } from '../../common/types/request-user';
 import { PrismaService } from '../../database/prisma.service';
+import { LessonDurationsService } from '../courses/lesson-durations.service';
 import { AuditService } from '../audit/audit.service';
 
 
@@ -27,9 +33,10 @@ const listInclude = {
       title: true,
       position: true,
       priceCents: true,
+      hasHandout: true,
       lessons: {
         orderBy: { position: 'asc' },
-        select: { id: true, title: true, isFreePreview: true, youtubeVideoId: true },
+        select: { id: true, title: true, isFreePreview: true, youtubeVideoId: true, durationSeconds: true },
       },
     },
   },
@@ -53,36 +60,59 @@ export class EnrollmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    // Optional so unit tests can build the service without it.
+    @Optional() private readonly durations?: LessonDurationsService,
   ) {}
 
   async catalog(actor: RequestUser, query: CatalogQuery): Promise<Paginated<CatalogCourse>> {
-    const where: Prisma.CourseWhereInput = {
-      isPublished: true,
-      ...(query.search
-        ? {
-            OR: [
-              { title: { contains: query.search, mode: 'insensitive' } },
-              { subject: { contains: query.search, mode: 'insensitive' } },
-              { grade: { contains: query.search, mode: 'insensitive' } },
-              { teacher: { name: { contains: query.search, mode: 'insensitive' } } },
-            ],
-          }
-        : {}),
-    };
-    const [total, rows] = await this.prisma.$transaction([
-      this.prisma.course.count({ where }),
-      this.prisma.course.findMany({
-        where,
-        include: listInclude,
-        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-      }),
-    ]);
-    const [states, counts] = await Promise.all([
-      this.viewerStates(actor, rows),
-      studentCountsByCourse(this.prisma, rows.map((c) => c.id)),
-    ]);
+    const and: Prisma.CourseWhereInput[] = [{ isPublished: true }];
+    if (query.forMe && actor.role === 'STUDENT') and.push(await this.forStudent(actor.id));
+    if (query.level) and.push({ level: query.level, ...(query.level === 'AL' && query.stream ? { stream: query.stream } : {}) });
+    if (query.search) {
+      and.push({
+        OR: [
+          { title: { contains: query.search, mode: 'insensitive' } },
+          { subject: { contains: query.search, mode: 'insensitive' } },
+          { grade: { contains: query.search, mode: 'insensitive' } },
+          { teacher: { name: { contains: query.search, mode: 'insensitive' } } },
+        ],
+      });
+    }
+    const where: Prisma.CourseWhereInput = { AND: and };
+    const skip = (query.page - 1) * query.pageSize;
+
+    let total: number;
+    let rows: Prisma.CourseGetPayload<{ include: typeof listInclude }>[];
+    let counts: Map<string, number>;
+    if (query.sort === 'popular') {
+      // Rank every match by students with access, then load just this page.
+      const all = await this.prisma.course.findMany({ where, select: { id: true, publishedAt: true, title: true } });
+      counts = await studentCountsByCourse(this.prisma, all.map((c) => c.id));
+      const ranked = all.sort(
+        (a, b) =>
+          (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) ||
+          (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0) ||
+          a.title.localeCompare(b.title),
+      );
+      const ids = ranked.slice(skip, skip + query.pageSize).map((c) => c.id);
+      const loaded = await this.prisma.course.findMany({ where: { id: { in: ids } }, include: listInclude });
+      const byId = new Map(loaded.map((c) => [c.id, c]));
+      total = all.length;
+      rows = ids.map((id) => byId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
+    } else {
+      const orderBy: Record<Exclude<CatalogSort, 'popular'>, Prisma.CourseOrderByWithRelationInput[]> = {
+        newest: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+        price_low: [{ priceCents: 'asc' }, { title: 'asc' }],
+        price_high: [{ priceCents: 'desc' }, { title: 'asc' }],
+        title: [{ title: 'asc' }],
+      };
+      [total, rows] = await this.prisma.$transaction([
+        this.prisma.course.count({ where }),
+        this.prisma.course.findMany({ where, include: listInclude, orderBy: orderBy[query.sort], skip, take: query.pageSize }),
+      ]);
+      counts = await studentCountsByCourse(this.prisma, rows.map((c) => c.id));
+    }
+    const states = await this.viewerStates(actor, rows);
     return {
       items: rows.map((c) => toCatalog(c, states.get(c.id)!.course, counts.get(c.id) ?? 0)),
       total,
@@ -91,14 +121,43 @@ export class EnrollmentsService {
     };
   }
 
+  /** "For my grade": subjects matching the student's grade, stream and medium, plus anything they own. */
+  private async forStudent(studentId: string): Promise<Prisma.CourseWhereInput> {
+    const me = await this.prisma.user.findUnique({ where: { id: studentId }, select: { level: true, stream: true, medium: true } });
+    const match = me ? subjectsForStudent(me) : null;
+    const mine: Prisma.CourseWhereInput[] = [
+      { enrollments: { some: { studentId, ...activeEnrollment() } } },
+      { units: { some: { enrollments: { some: { studentId, ...activeEnrollment() } } } } },
+    ];
+    return { AND: [{ OR: [...(match ? [match] : []), ...mine] }] };
+  }
+
   async course(actor: RequestUser, courseId: string): Promise<CatalogCourseDetail> {
+    await this.durations?.fillMissing(courseId);
     const course = await this.prisma.course.findFirst({ where: { id: courseId, isPublished: true }, include: listInclude });
     if (!course) throw notFound();
-    const [states, counts] = await Promise.all([
+    const [states, counts, handouts, progress] = await Promise.all([
       this.viewerStates(actor, [course]),
       studentCountsByCourse(this.prisma, [course.id]),
+      actor.role === 'STUDENT'
+        ? this.prisma.handoutRequest.findMany({
+            where: { studentId: actor.id, unit: { courseId: course.id } },
+            select: { unitId: true, status: true, requestedAt: true, postedAt: true },
+          })
+        : [],
+      this.lessonProgress(actor, course.units.flatMap((u) => u.lessons)),
     ]);
     const state = states.get(course.id)!;
+    for (const h of handouts) {
+      const unit = state.units.get(h.unitId);
+      if (unit) {
+        unit.handout = {
+          status: h.status as HandoutStatus,
+          requestedAt: h.requestedAt.toISOString(),
+          postedAt: h.postedAt?.toISOString() ?? null,
+        };
+      }
+    }
     return {
       ...toCatalog(course, state.course, counts.get(course.id) ?? 0),
       units: course.units.map((u) => ({
@@ -106,15 +165,35 @@ export class EnrollmentsService {
         title: u.title,
         number: u.position,
         priceCents: u.priceCents,
+        hasHandout: u.hasHandout,
         viewer: state.units.get(u.id)!,
         lessons: u.lessons.map((l) => ({
           id: l.id,
           title: l.title,
           isFreePreview: l.isFreePreview,
           hasVideo: !!l.youtubeVideoId,
+          durationSeconds: l.durationSeconds,
+          progress: progress.get(l.id) ?? null,
         })),
       })),
     };
+  }
+
+  /** The student's progress per lesson (empty for staff). */
+  private async lessonProgress(actor: RequestUser, lessons: { id: string; durationSeconds: number | null }[]) {
+    const out = new Map<string, LessonProgressInfo>();
+    if (actor.role !== 'STUDENT' || lessons.length === 0) return out;
+    const rows = await this.prisma.lessonProgress.findMany({
+      where: { userId: actor.id, lessonId: { in: lessons.map((l) => l.id) } },
+      select: { lessonId: true, watchedSeconds: true, completedAt: true },
+    });
+    const length = new Map(lessons.map((l) => [l.id, l.durationSeconds]));
+    for (const r of rows) {
+      const d = length.get(r.lessonId);
+      const percent = r.completedAt ? 100 : d ? Math.min(100, Math.round((r.watchedSeconds / d) * 100)) : 0;
+      out.set(r.lessonId, { percent, completed: !!r.completedAt });
+    }
+    return out;
   }
 
   /** The student's courses: the whole course or at least one unit bought. */
@@ -125,11 +204,19 @@ export class EnrollmentsService {
       include: listInclude,
       orderBy: { title: 'asc' },
     });
-    const [states, counts] = await Promise.all([
+    const [states, counts, done] = await Promise.all([
       this.viewerStates(actor, rows),
       studentCountsByCourse(this.prisma, rows.map((c) => c.id)),
+      this.prisma.lessonProgress.findMany({
+        where: { userId: actor.id, completedAt: { not: null }, lesson: { unit: { courseId: { in: rows.map((c) => c.id) } } } },
+        select: { lessonId: true },
+      }),
     ]);
-    return rows.map((c) => toCatalog(c, states.get(c.id)!.course, counts.get(c.id) ?? 0));
+    const completed = new Set(done.map((d) => d.lessonId));
+    return rows.map((c) => {
+      const state = states.get(c.id)!;
+      return { ...toCatalog(c, state.course, counts.get(c.id) ?? 0), progress: courseProgress(c, state, completed) };
+    });
   }
 
   /** Free courses: enroll straight away. Paid courses go through a payment. */
@@ -236,7 +323,7 @@ export class EnrollmentsService {
             : pay?.status === 'REJECTED'
               ? 'rejected'
               : 'none';
-        units.set(u.id, { status, rejectReason: status === 'rejected' ? (pay?.rejectReason ?? null) : null });
+        units.set(u.id, { status, rejectReason: status === 'rejected' ? (pay?.rejectReason ?? null) : null, handout: null });
       }
 
       const owned = c.units.filter(owns);
@@ -285,7 +372,21 @@ function toCatalog(c: CourseRow, viewer: ViewerCourseState, enrolledCount: numbe
     teacher: c.teacher,
     unitCount: c.units.length,
     lessonCount: c.units.reduce((n, u) => n + u.lessons.length, 0),
+    durationSeconds: c.units.reduce((n, u) => n + u.lessons.reduce((m, l) => m + (l.durationSeconds ?? 0), 0), 0) || null,
     enrolledCount,
     viewer,
+  };
+}
+
+/** Completed lessons out of the video lessons in the units the student has. */
+function courseProgress(c: CourseRow, state: Viewer, completed: Set<string>): CourseProgress {
+  const lessons = c.units
+    .filter((u) => state.units.get(u.id)?.status === 'owned')
+    .flatMap((u) => u.lessons.filter((l) => l.youtubeVideoId));
+  const done = lessons.filter((l) => completed.has(l.id)).length;
+  return {
+    completedLessons: done,
+    totalLessons: lessons.length,
+    percent: lessons.length ? Math.round((done / lessons.length) * 100) : 0,
   };
 }

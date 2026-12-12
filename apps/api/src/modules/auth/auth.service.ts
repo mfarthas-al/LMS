@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import type { ChangePasswordInput, LoginInput, RegisterInput, SessionInfo } from '@lms/shared';
+import { levelForGrade, sriLankaYear, type ChangePasswordInput, type LoginInput, type RegisterInput, type SessionInfo } from '@lms/shared';
 import type Redis from 'ioredis';
 import { isUniqueViolation } from '../../common/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
@@ -28,6 +28,7 @@ const LOGIN_LOCKOUT_SECONDS = 15 * 60;
  * - Self sign-up is limited to STUDENT and TEACHER (registerSchema); admins are created in AdminModule,
  *   the super admin only by the seed script.
  * - Self-registered accounts are active immediately; there is no approval or phone verification step.
+ * - Students give their grade (1-11 or A/L), stream (A/L) and medium; it moves up each January.
  * - Forgotten passwords are reset by an admin (AdminService.resetPassword issues a temporary password).
  */
 @Injectable()
@@ -53,15 +54,22 @@ export class AuthService {
           name: input.name,
           email: input.email,
           role: input.role,
-          // Students only; the schema already enforces "stream only for A/L".
-          level: input.role === 'STUDENT' ? (input.level ?? null) : null,
-          stream: input.role === 'STUDENT' && input.level === 'AL' ? (input.stream ?? null) : null,
+          phone: input.phone ?? null,
+          gender: input.gender ?? null,
+          ...studentFields(input),
           passwordHash,
           passwordChangedAt: new Date(),
           lastLoginAt: new Date(),
         },
       });
     } catch (err) {
+      if (isUniqueViolation(err) && uniqueTarget(err).includes('phone')) {
+        throw new ConflictException({
+          code: 'PHONE_IN_USE',
+          message: 'Another account already uses this phone number',
+          fieldErrors: { phone: ['Another account already uses this phone number'] },
+        });
+      }
       if (isUniqueViolation(err)) {
         throw new ConflictException({
           code: 'EMAIL_IN_USE',
@@ -123,6 +131,7 @@ export class AuthService {
       });
     }
 
+    const synced = await this.users.syncGrade(user);
     // Independent writes run together instead of one after another.
     const lastLoginAt = new Date();
     const [tokens] = await Promise.all([
@@ -131,7 +140,7 @@ export class AuthService {
       this.redis.del(failKey),
       this.audit.log({ action: 'auth.login', actorId: user.id, ip: meta.ip }),
     ]);
-    return { user: { ...user, lastLoginAt }, tokens };
+    return { user: { ...synced, lastLoginAt }, tokens };
   }
 
   refresh(refreshToken: string | undefined, meta: ClientMeta) {
@@ -149,7 +158,7 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.users.findById(userId);
     if (!user) throw new NotFoundException();
-    return user;
+    return this.users.syncGrade(user);
   }
 
   /** Also used to replace an admin-issued temporary password. Signs out every other device. */
@@ -207,4 +216,23 @@ export class AuthService {
       ip: meta.ip,
     });
   }
+}
+
+/** Grade, level, stream and medium for a new student. Older apps send level (O/L / A/L) instead of a grade. */
+function studentFields(input: RegisterInput) {
+  if (input.role !== 'STUDENT') return {};
+  const grade = input.grade ?? (input.level === 'AL' ? 'AL' : null);
+  const level = grade ? levelForGrade(grade) : (input.level ?? null);
+  return {
+    grade,
+    gradeYear: grade ? sriLankaYear() : null,
+    level,
+    stream: level === 'AL' ? (input.stream ?? null) : null,
+    medium: input.medium ?? null,
+  };
+}
+
+function uniqueTarget(err: unknown): string {
+  const target = (err as { meta?: { target?: unknown } }).meta?.target;
+  return Array.isArray(target) ? target.join(',') : String(target ?? '');
 }

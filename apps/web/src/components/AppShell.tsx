@@ -20,6 +20,10 @@ import {
   Users,
   X,
   type LucideIcon,
+  Printer,
+  ChartColumn,
+  HandCoins,
+  Receipt,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -43,6 +47,7 @@ const ADMIN_NAV: NavGroup[] = [
       { href: '/admin/users', label: 'Users', icon: Users },
       { href: '/admin/courses', label: 'Subjects', icon: Library },
       { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+      { href: '/admin/handouts', label: 'Handouts', icon: Printer },
       { href: '/admin/announcements', label: 'Announcements', icon: Megaphone },
     ],
   },
@@ -86,14 +91,33 @@ const NAV: Record<Role, NavGroup[]> = {
       items: [
         { href: '/teacher/courses', label: 'My subjects', icon: Library },
         { href: '/teacher/students', label: 'My students', icon: GraduationCap },
+        { href: '/teacher/handouts', label: 'Handouts', icon: Printer },
         { href: '/teacher/announcements', label: 'Announcements', icon: Megaphone },
         { href: '/teacher/calendar', label: 'Calendar', icon: CalendarDays },
+      ],
+    },
+    {
+      label: 'Money',
+      items: [
+        { href: '/teacher/earnings', label: 'Earnings', icon: HandCoins },
+        { href: '/teacher/payments', label: 'Payments', icon: Receipt },
       ],
     },
     { label: 'Support', items: [{ href: '/teacher/help', label: 'Help center', icon: LifeBuoy }] },
   ],
   ADMIN: ADMIN_NAV,
-  SUPER_ADMIN: ADMIN_NAV,
+  SUPER_ADMIN: [
+    ...ADMIN_NAV.slice(0, 2),
+    {
+      label: 'Finance',
+      items: [
+        { href: '/admin/finance', label: 'Overview', icon: ChartColumn },
+        { href: '/admin/finance/payouts', label: 'Teacher payouts', icon: HandCoins },
+        { href: '/admin/finance/expenses', label: 'Expenses', icon: Receipt },
+      ],
+    },
+    ...ADMIN_NAV.slice(2),
+  ],
 };
 
 /** Signed-in layout: light sidebar on desktop, top bar + drawer on smaller screens. */

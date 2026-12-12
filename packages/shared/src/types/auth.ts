@@ -1,4 +1,6 @@
+import type { Gender, Medium, Stream, StudentGrade } from '../constants/courses';
 import type { Role } from '../constants/roles';
+import type { Address } from '../schemas/profile';
 
 /** Claims inside the short-lived access token. Keep it small — no personal data. */
 export interface JwtPayload {
@@ -14,6 +16,43 @@ export interface AuthUser {
   email: string;
   role: Role;
   mustChangePassword: boolean;
+  /**
+   * Phone, gender (and for students grade, stream, medium) are missing: the app asks for them on a
+   * "Complete your profile" screen. Also true when a student has just moved up to A/L and needs a stream.
+   */
+  needsDetails: boolean;
+}
+
+/** Profile page data for the signed-in user. */
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  phone: string | null;
+  gender: Gender | null;
+  /** Students only. */
+  grade: StudentGrade | null;
+  stream: Stream | null;
+  medium: Medium | null;
+  /** Postal address for printed handouts; null until added. */
+  address: Address | null;
+}
+
+export type HandoutStatus = 'REQUESTED' | 'POSTED';
+
+/** Staff list of handouts to post. */
+export interface HandoutRequestRow {
+  id: string;
+  status: HandoutStatus;
+  requestedAt: string;
+  postedAt: string | null;
+  /** Copied from the student's profile when they asked. */
+  address: string;
+  student: { id: string; name: string; phone: string | null; email: string };
+  unit: { id: string; title: string; number: number };
+  course: { id: string; title: string };
+  postedBy: { id: string; name: string } | null;
 }
 
 /** Login / register / refresh response. Tokens are only included for mobile clients. */

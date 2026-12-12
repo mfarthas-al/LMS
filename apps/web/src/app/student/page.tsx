@@ -1,6 +1,6 @@
 'use client';
 
-import { formatLkr, type CatalogCourse, type StudentPayment } from '@lms/shared';
+import { formatLkr, type CatalogCourse, type ContinueWatchingItem, type StudentPayment } from '@lms/shared';
 import { ArrowRight, Bookmark, BookOpen, Clock, Compass, PlayCircle, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -10,9 +10,11 @@ import { Alert, EmptyState, Skeleton, StatCard } from '@/components/ui';
 import { CourseTable } from '@/features/extras/CourseTable';
 import { HeroBanner, heroButton } from '@/features/extras/HeroBanner';
 import { useSaved } from '@/features/extras/saved';
+import { ForYou } from '@/features/feed/ForYou';
+import { ContinueWatching } from '@/features/progress/ContinueWatching';
 import { MonthCalendar } from '@/features/extras/widgets';
 import { formatDate, PaymentStatusBadge } from '@/features/payments/components/shared';
-import { enrollApi } from '@/lib/api';
+import { enrollApi, learnApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 
 function learnHref(c: CatalogCourse) {
@@ -24,11 +26,13 @@ export default function Page() {
   const saved = useSaved(user?.id);
   const [courses, setCourses] = useState<CatalogCourse[] | null>(null);
   const [payments, setPayments] = useState<StudentPayment[] | null>(null);
+  const [resume, setResume] = useState<ContinueWatchingItem[] | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     enrollApi.myCourses().then(setCourses, (err) => setError(apiErrors(err).message));
     enrollApi.myPayments().then(setPayments, () => setPayments([]));
+    learnApi.continueWatching().then(setResume, () => setResume([]));
   }, []);
 
   const lessons = courses?.reduce((n, c) => n + c.lessonCount, 0) ?? 0;
@@ -51,7 +55,10 @@ export default function Page() {
           actions={
             <>
               {featured && (
-                <Link href={learnHref(featured)} className={heroButton.primary}>
+                <Link
+                  href={resume?.[0] ? `/student/learn/${resume[0].lessonId}` : learnHref(featured)}
+                  className={heroButton.primary}
+                >
                   <PlayCircle className="h-4 w-4" aria-hidden />
                   Continue learning
                 </Link>
@@ -65,6 +72,10 @@ export default function Page() {
         />
 
         <Alert>{error}</Alert>
+
+        <ContinueWatching items={resume} />
+
+        <ForYou />
 
         {/* My courses table */}
         <section className="surface p-5 sm:p-7">

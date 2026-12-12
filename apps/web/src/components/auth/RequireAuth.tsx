@@ -16,14 +16,14 @@ export function RequireAuth({ roles, children }: { roles: Role[]; children: Reac
   const router = useRouter();
   const pathname = usePathname();
 
-  const allowed = !!user && roles.includes(user.role) && !user.mustChangePassword;
+  const allowed = !!user && roles.includes(user.role) && !user.mustChangePassword && !user.needsDetails;
 
   useEffect(() => {
     if (user === undefined) return;
     if (user === null) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     } else if (!allowed) {
-      router.replace(nextStepFor(user));
+      router.replace(nextStepFor(user, pathname));
     }
   }, [user, allowed, pathname, router]);
 

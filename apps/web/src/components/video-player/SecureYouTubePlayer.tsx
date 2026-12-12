@@ -1,8 +1,9 @@
 'use client';
 
 import { ApiError } from '@lms/api-client';
-import type { PlaybackGrant } from '@lms/shared';
+import type { LessonProgressInfo, PlaybackGrant } from '@lms/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Dropdown } from '@/components/Dropdown';
 import { learnApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
@@ -56,6 +57,8 @@ function loadYouTubeApi(): Promise<YTNamespace> {
 }
 
 const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 } as const;
+/** How often the playing position is sampled, for the clock and for "parts watched". */
+const TICK_MS = 500;
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
 type Status =
@@ -76,15 +79,32 @@ type Status =
  * 4. A moving watermark with the viewer's identity; removing or hiding it, or making the iframe
  *    clickable again, stops playback and is reported (audited server-side).
  * 5. One playing device per student, enforced by heartbeats.
+ * 6. Progress: the parts actually played (not skipped) are sent with each heartbeat, and playback
+ *    resumes where the student stopped last time.
  * Limit: a determined user with dev tools can still read the video ID, and no web page can stop
  * screen recording. The watermark is what makes such leaks traceable. See docs/security.md.
  */
-export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; title: string }) {
+export function SecureYouTubePlayer({
+  lessonId,
+  title,
+  onProgress,
+}: {
+  lessonId: string;
+  title: string;
+  /** Called with the lesson's progress after each report (students only). */
+  onProgress?: (progress: LessonProgressInfo) => void;
+}) {
   const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const watermarkRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const grantRef = useRef<PlaybackGrant | null>(null);
+  /** Parts played since the last report, and the previous sample to measure from. */
+  const pendingRef = useRef<[number, number][]>([]);
+  const lastSampleRef = useRef<{ t: number; at: number } | null>(null);
+  const speedRef = useRef(1);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
 
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [grant, setGrant] = useState<PlaybackGrant | null>(null);
@@ -97,6 +117,7 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
 
   /** Tears the player down and shows a message instead. */
   const halt = useCallback((kind: 'stopped' | 'error', message: string) => {
+    lastSampleRef.current = null;
     playerRef.current?.destroy();
     playerRef.current = null;
     if (hostRef.current) hostRef.current.innerHTML = '';
@@ -106,6 +127,49 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
     if (g && kind === 'error') void learnApi.stopPlayback(g.playbackId).catch(() => undefined);
     setStatus({ kind, message });
   }, []);
+
+  /**
+   * Notes the part played since the previous sample. A jump (seeking) or a gap longer than the
+   * playback speed allows isn't counted, so only parts really played end up as "watched".
+   */
+  const sample = useCallback(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    const now = Date.now();
+    const t = p.getCurrentTime();
+    const prev = lastSampleRef.current;
+    const isPlaying = p.getPlayerState() === YT_STATE.PLAYING;
+    if (prev && isPlaying) {
+      const moved = t - prev.t;
+      const allowed = ((now - prev.at) / 1000) * speedRef.current * 1.5 + 0.5;
+      if (moved > 0 && moved <= allowed) {
+        const pending = pendingRef.current;
+        const last = pending[pending.length - 1];
+        if (last && Math.abs(last[1] - prev.t) < 0.01) last[1] = t;
+        else pending.push([prev.t, t]);
+      }
+    }
+    lastSampleRef.current = isPlaying ? { t, at: now } : null;
+  }, []);
+
+  /** Heartbeat with the parts watched since the last one. Stops the player if another device took over. */
+  const report = useCallback(async () => {
+    const g = grantRef.current;
+    const p = playerRef.current;
+    if (!g) return;
+    const ranges = pendingRef.current;
+    pendingRef.current = [];
+    try {
+      const res = await learnApi.heartbeat(g.playbackId, {
+        ranges,
+        ...(p ? { position: p.getCurrentTime(), duration: p.getDuration() || undefined } : {}),
+      });
+      if (res.progress) onProgressRef.current?.(res.progress);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) halt('stopped', err.message);
+      else pendingRef.current = [...ranges, ...pendingRef.current]; // try again with the next one
+    }
+  }, [halt]);
 
   /** Ask the API for a grant, then build the YouTube player. */
   const start = useCallback(
@@ -144,6 +208,7 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
           playsinline: 1,
           cc_load_policy: 0,
           origin: window.location.origin,
+          ...(g.resumeAt > 0 ? { start: Math.floor(g.resumeAt) } : {}),
         },
         events: {
           onReady: (e: { target: YTPlayer }) => {
@@ -160,8 +225,14 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
               setDuration(e.target.getDuration());
               setStatus({ kind: 'ready', playing: true, ended: false });
             } else if (e.data === YT_STATE.PAUSED) {
+              sample();
+              lastSampleRef.current = null;
+              void report();
               setStatus({ kind: 'ready', playing: false, ended: false });
             } else if (e.data === YT_STATE.ENDED) {
+              sample();
+              lastSampleRef.current = null;
+              void report();
               setStatus({ kind: 'ready', playing: false, ended: true });
             }
           },
@@ -169,38 +240,36 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
         },
       });
     },
-    [lessonId, halt],
+    [lessonId, halt, sample, report],
   );
 
-  // Clock for the progress bar.
+  // Clock for the progress bar, and sampling of the parts played.
   useEffect(() => {
     if (status.kind !== 'ready') return;
     const t = setInterval(() => {
       const p = playerRef.current;
       if (p) setTime(p.getCurrentTime());
-    }, 500);
+      sample();
+    }, TICK_MS);
     return () => clearInterval(t);
-  }, [status.kind]);
+  }, [status.kind, sample]);
 
-  // Heartbeats keep this device as the student's one active player.
+  // Heartbeats keep this device as the student's one active player, and carry progress.
   useEffect(() => {
     if (!grant) return;
-    const t = setInterval(() => {
-      learnApi.heartbeat(grant.playbackId).catch((err) => {
-        if (err instanceof ApiError && err.status === 409) halt('stopped', err.message);
-      });
-    }, grant.heartbeatSeconds * 1000);
+    const t = setInterval(() => void report(), grant.heartbeatSeconds * 1000);
     return () => clearInterval(t);
-  }, [grant, halt]);
+  }, [grant, report]);
 
-  // Release the device slot when leaving the page.
+  // Send the last watched part, then release the device slot, when leaving the page.
   useEffect(
     () => () => {
       const g = grantRef.current;
-      if (g) void learnApi.stopPlayback(g.playbackId).catch(() => undefined);
+      sample();
+      if (g) void report().finally(() => learnApi.stopPlayback(g.playbackId).catch(() => undefined));
       playerRef.current?.destroy();
     },
-    [],
+    [sample, report], // both stable, so this runs once, on unmount
   );
 
   // Tamper check: watermark must stay present and visible; the iframe must stay unclickable.
@@ -265,7 +334,9 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
     setMuted(!muted);
   }
   function changeSpeed(rate: number) {
+    sample();
     playerRef.current?.setPlaybackRate(rate);
+    speedRef.current = rate;
     setSpeed(rate);
   }
   async function toggleFullscreen() {
@@ -427,18 +498,17 @@ export function SecureYouTubePlayer({ lessonId, title }: { lessonId: string; tit
               {fmt(time)} / {fmt(duration)}
             </span>
             <span className="flex-1" />
-            <select
-              value={speed}
-              onChange={(e) => changeSpeed(Number(e.target.value))}
-              aria-label="Playback speed"
-              className="rounded bg-white/10 px-1.5 py-1 text-xs text-white outline-none [&>option]:text-slate-900"
-            >
-              {SPEEDS.map((s) => (
-                <option key={s} value={s}>
-                  {s}×
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              label="Playback speed"
+              size="sm"
+              tone="dark"
+              align="right"
+              placement="up"
+              value={String(speed)}
+              buttonText={`${speed}×`}
+              onChange={(v) => changeSpeed(Number(v))}
+              options={SPEEDS.map((s) => ({ value: String(s), label: s === 1 ? 'Normal' : `${s}×` }))}
+            />
             <CtrlButton label={fullscreen || pseudoFull ? 'Exit full screen' : 'Full screen'} onClick={() => void toggleFullscreen()}>
               <Icon d={fullscreen || pseudoFull ? ICON.exitFull : ICON.full} />
             </CtrlButton>
