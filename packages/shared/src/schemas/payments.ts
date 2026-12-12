@@ -1,9 +1,22 @@
 import { z } from 'zod';
-import { MAX_PRICE_CENTS } from '../constants/courses';
+import { LEVELS, MAX_PRICE_CENTS, STREAMS } from '../constants/courses';
 import { PAYMENT_STATUSES } from '../constants/payments';
+
+/** Explore sort orders. "popular" = most students with access (approved purchases and free enrolments). */
+export const CATALOG_SORTS = ['popular', 'newest', 'price_low', 'price_high', 'title'] as const;
+export type CatalogSort = (typeof CATALOG_SORTS)[number];
 
 export const catalogQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
+  level: z.enum(LEVELS).optional(),
+  /** A/L stream; only with level AL. */
+  stream: z.enum(STREAMS).optional(),
+  sort: z.enum(CATALOG_SORTS).default('popular'),
+  /** Students: only subjects for their grade, stream and medium (plus ones they own). */
+  forMe: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
 });

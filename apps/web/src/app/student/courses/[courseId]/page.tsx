@@ -10,7 +10,9 @@ import {
   Languages,
   Layers,
   Lock,
+  MapPin,
   PlayCircle,
+  Printer,
   ShieldCheck,
   Star,
 } from 'lucide-react';
@@ -19,6 +21,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert, Avatar, Badge, Button, buttonClass, Skeleton } from '@/components/ui';
 import { ViewerBadge } from '@/features/courses/components/CatalogCard';
+import { formatDuration } from '@/features/extras/widgets';
+import { countDone, formatClock, ProgressBar } from '@/features/progress/progress';
 import { CourseCover } from '@/features/courses/components/CourseCover';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -73,6 +77,11 @@ export default function Page() {
   const saving = remainingCents - v.buyAllCents;
   const lessonCount = course.units.reduce((n, u) => n + u.lessons.length, 0);
   const previewCount = course.units.reduce((n, u) => n + u.lessons.filter((l) => l.isFreePreview).length, 0);
+  const ownsUnit = (u: (typeof course.units)[number]) => enrolled || u.viewer.status === 'owned';
+  // Progress counts the video lessons in the units the student has.
+  const watchable = course.units.filter(ownsUnit).flatMap((u) => u.lessons.filter((l) => l.hasVideo));
+  const watchedCount = countDone(watchable);
+  const totalLength = formatDuration(course.durationSeconds);
 
   async function enrollFree() {
     setEnrolling(true);
@@ -117,11 +126,27 @@ export default function Page() {
             <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-t border-slate-200/70 pt-5 text-sm">
               <Meta icon={Layers} label={`${course.units.length} unit${course.units.length === 1 ? '' : 's'}`} />
               <Meta icon={PlayCircle} label={`${lessonCount} lesson${lessonCount === 1 ? '' : 's'}`} />
+              {totalLength && <Meta icon={Clock3} label={totalLength} />}
               {course.medium && <Meta icon={Languages} label={`${MEDIUM_LABEL[course.medium]} medium`} />}
               {previewCount > 0 && !enrolled && (
                 <Meta icon={Eye} label={`${previewCount} free preview${previewCount === 1 ? '' : 's'}`} />
               )}
             </dl>
+            {watchable.length > 0 && (
+              <div className="mt-5 max-w-md">
+                <div className="mb-1.5 flex items-center justify-between text-sm">
+                  <span className="font-medium text-slate-700">
+                    {watchedCount === watchable.length
+                      ? 'All lessons watched'
+                      : `${watchedCount} of ${watchable.length} lesson${watchable.length === 1 ? '' : 's'} watched`}
+                  </span>
+                  <span className="font-semibold tabular-nums text-slate-500">
+                    {Math.round((watchedCount / watchable.length) * 100)}%
+                  </span>
+                </div>
+                <ProgressBar percent={(watchedCount / watchable.length) * 100} label="Subject progress" />
+              </div>
+            )}
           </div>
           <CourseCover
             id={course.id}
@@ -156,9 +181,7 @@ export default function Page() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{u.title}</p>
                   </div>
-                  <span className="hidden shrink-0 text-xs text-slate-500 sm:inline">
-                    {u.lessons.length} lesson{u.lessons.length === 1 ? '' : 's'}
-                  </span>
+                  <UnitSummary lessons={u.lessons} owned={ownsUnit(u)} />
                   <UnitAction courseId={course.id} unit={u} />
                 </div>
                 {u.viewer.status === 'rejected' && (
@@ -166,27 +189,57 @@ export default function Page() {
                     Your slip for this unit was rejected{u.viewer.rejectReason ? `: ${u.viewer.rejectReason}` : '.'} You can upload a new one.
                   </p>
                 )}
+                {u.hasHandout && (
+                  <HandoutStrip
+                    courseId={course.id}
+                    unit={u}
+                    owned={enrolled || u.viewer.status === 'owned'}
+                    onChange={(handout) =>
+                      setCourse((c) => c && { ...c, units: c.units.map((x) => (x.id === u.id ? { ...x, viewer: { ...x.viewer, handout } } : x)) })
+                    }
+                  />
+                )}
                 <ul className="divide-y divide-slate-200/60">
                   {u.lessons.map((l, li) => {
                     const owned = enrolled || u.viewer.status === 'owned';
                     const open = l.hasVideo && (owned || l.isFreePreview);
-                    const state = !l.hasVideo ? 'soon' : open ? (l.isFreePreview && !owned ? 'preview' : 'open') : 'locked';
+                    const state = !l.hasVideo
+                      ? 'soon'
+                      : open
+                        ? l.progress?.completed
+                          ? 'done'
+                          : l.isFreePreview && !owned
+                            ? 'preview'
+                            : 'open'
+                        : 'locked';
+                    const partial = l.progress && !l.progress.completed && l.progress.percent > 0 ? l.progress.percent : 0;
                     const row = (
                       <>
                         <span className="w-7 shrink-0 text-xs font-semibold tabular-nums text-slate-400">
                           {ui + 1}.{li + 1}
                         </span>
                         <LessonIcon state={state} />
-                        <span
-                          className={cn(
-                            'min-w-0 flex-1 truncate text-sm',
-                            state === 'locked' || state === 'soon' ? 'text-slate-500' : 'font-medium text-slate-900',
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={cn(
+                              'block truncate text-sm',
+                              state === 'locked' || state === 'soon' ? 'text-slate-500' : 'font-medium text-slate-900',
+                            )}
+                          >
+                            {l.title}
+                          </span>
+                          {partial > 0 && (
+                            <span className="mt-1 flex max-w-[14rem] items-center gap-2">
+                              <ProgressBar percent={partial} label={`${l.title} progress`} className="h-1" />
+                              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-coral-600">{partial}%</span>
+                            </span>
                           )}
-                        >
-                          {l.title}
                         </span>
                         {state === 'preview' && <Badge tone="brand">Free preview</Badge>}
                         {state === 'soon' && <span className="text-xs text-slate-400">Coming soon</span>}
+                        {l.hasVideo && formatClock(l.durationSeconds) && (
+                          <span className="shrink-0 text-xs tabular-nums text-slate-400">{formatClock(l.durationSeconds)}</span>
+                        )}
                       </>
                     );
                     return (
@@ -343,6 +396,97 @@ export default function Page() {
   );
 }
 
+type Unit = CatalogCourseDetail['units'][number];
+
+/**
+ * Printed handout for a unit: "I need the handout" once the student owns it. Without a postal
+ * address they're sent to their profile to add one, then brought back here.
+ */
+function HandoutStrip({
+  courseId,
+  unit,
+  owned,
+  onChange,
+}: {
+  courseId: string;
+  unit: Unit;
+  owned: boolean;
+  onChange: (h: Unit['viewer']['handout']) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [needsAddress, setNeedsAddress] = useState(false);
+  const [error, setError] = useState('');
+  const h = unit.viewer.handout;
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-LK', { day: 'numeric', month: 'short' });
+
+  async function ask() {
+    setBusy(true);
+    setError('');
+    try {
+      onChange(await enrollApi.requestHandout(unit.id));
+    } catch (err) {
+      const e = apiErrors(err);
+      if (e.code === 'ADDRESS_REQUIRED') setNeedsAddress(true);
+      else setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancel() {
+    setBusy(true);
+    setError('');
+    try {
+      await enrollApi.cancelHandout(unit.id);
+      onChange(null);
+    } catch (err) {
+      setError(apiErrors(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="border-b border-slate-200/70 bg-[var(--sky)]/60 px-5 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <Printer className="h-4 w-4 shrink-0 text-brand-600" aria-hidden />
+        <p className="min-w-0 flex-1 text-slate-700">
+          {!owned
+            ? 'Comes with a printed handout, posted to you.'
+            : h?.status === 'POSTED'
+              ? `Your printed handout was posted on ${day(h.postedAt!)}.`
+              : h
+                ? `Handout requested on ${day(h.requestedAt)}. We’ll post it to the address in your profile.`
+                : 'This unit has a printed handout. Want it posted to you?'}
+        </p>
+        {owned && !h && (
+          <Button size="sm" variant="accent" icon={Printer} loading={busy} onClick={ask}>
+            I need the handout
+          </Button>
+        )}
+        {owned && h?.status === 'REQUESTED' && (
+          <Button size="sm" variant="ghost" loading={busy} onClick={cancel}>
+            Cancel request
+          </Button>
+        )}
+      </div>
+      {needsAddress && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-amber-900 ring-1 ring-inset ring-amber-200">
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1">Add your postal address in your profile so we can post the handout.</p>
+          <Link
+            href={`/student/profile?back=${encodeURIComponent(`/student/courses/${courseId}`)}#address`}
+            className={buttonClass('primary', 'sm', 'shrink-0')}
+          >
+            Add address
+          </Link>
+        </div>
+      )}
+      {error && <p className="mt-2 text-red-600">{error}</p>}
+    </div>
+  );
+}
+
 /** Price and Buy button (or Owned / under review) on a unit. */
 function UnitAction({ courseId, unit }: { courseId: string; unit: CatalogCourseDetail['units'][number] }) {
   if (unit.viewer.status === 'owned') {
@@ -371,20 +515,39 @@ function Meta({ icon: Icon, label }: { icon: typeof Layers; label: string }) {
   );
 }
 
-function LessonIcon({ state }: { state: 'open' | 'preview' | 'locked' | 'soon' }) {
-  const Icon = state === 'locked' ? Lock : state === 'soon' ? Clock3 : PlayCircle;
+/** "5 lessons · 42 mins", plus "2/5 watched" once the student has the unit. */
+function UnitSummary({ lessons, owned }: { lessons: CatalogCourseDetail['units'][number]['lessons']; owned: boolean }) {
+  const length = formatDuration(lessons.reduce((n, l) => n + (l.durationSeconds ?? 0), 0));
+  const videos = lessons.filter((l) => l.hasVideo);
+  const done = countDone(videos);
+  return (
+    <span className="hidden shrink-0 text-xs text-slate-500 sm:inline">
+      {lessons.length} lesson{lessons.length === 1 ? '' : 's'}
+      {length && ` · ${length}`}
+      {owned && videos.length > 0 && done > 0 && (
+        <span className={cn('ml-1 font-semibold', done === videos.length ? 'text-emerald-600' : 'text-slate-700')}>
+          · {done}/{videos.length} watched
+        </span>
+      )}
+    </span>
+  );
+}
+
+function LessonIcon({ state }: { state: 'open' | 'done' | 'preview' | 'locked' | 'soon' }) {
+  const Icon = state === 'locked' ? Lock : state === 'soon' ? Clock3 : state === 'done' ? CheckCircle2 : PlayCircle;
   return (
     <span
       className={cn(
         'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
         state === 'open' && 'bg-brand-50 text-brand-600',
+        state === 'done' && 'bg-emerald-50 text-emerald-600',
         state === 'preview' && 'bg-brand-50 text-brand-600',
         state === 'locked' && 'bg-slate-100 text-slate-400',
         state === 'soon' && 'bg-slate-100 text-slate-400',
       )}
-      aria-label={state === 'locked' ? 'Locked' : state === 'soon' ? 'Coming soon' : 'Available'}
+      aria-label={state === 'locked' ? 'Locked' : state === 'soon' ? 'Coming soon' : state === 'done' ? 'Watched' : 'Available'}
     >
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className={state === 'done' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
     </span>
   );
 }

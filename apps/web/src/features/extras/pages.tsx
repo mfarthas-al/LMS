@@ -8,12 +8,9 @@ import {
   Copy,
   Bookmark,
   Info,
-  Mail,
   MessageCircle,
   Presentation,
   Share2,
-  ShieldCheck,
-  UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -21,9 +18,12 @@ import { AccountPanel } from '@/components/auth/AccountPanel';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { buttonClass } from '@/components/button-class';
 import { Alert, Avatar, CardGridSkeleton, EmptyState, PageHeader, SectionHeader } from '@/components/ui';
+import { seminarWhen } from '@/features/announcements/seminar';
+import { useSeminars } from '@/features/announcements/useSeminars';
 import { CatalogCard } from '@/features/courses/components/CatalogCard';
+import { ProfileForms } from '@/features/profile/ProfileForms';
 import { enrollApi } from '@/lib/api';
-import { ROLE_LABEL } from '@/lib/auth';
+import { ROLE_HOME, ROLE_LABEL } from '@/lib/auth';
 import { apiErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { useSaved } from './saved';
@@ -59,27 +59,7 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section className="surface p-6 sm:p-8">
-        <SectionHeader title="Personal details" description="The details on your account." />
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {[
-            { label: 'Full name', value: user.name, icon: UserRound },
-            { label: 'Email', value: user.email, icon: Mail },
-            { label: 'Account type', value: ROLE_LABEL[user.role], icon: ShieldCheck },
-          ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/70">
-              <dt className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <Icon className="h-3.5 w-3.5" aria-hidden />
-                {label}
-              </dt>
-              <dd className="mt-1 truncate text-[15px] font-semibold text-slate-900">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-5">
-          <Alert kind="info">Editing your name, phone number and photo is coming soon.</Alert>
-        </div>
-      </section>
+      <ProfileForms />
 
       <section>
         <SectionHeader title="Security" description="Your password and the devices you’re signed in on." />
@@ -92,20 +72,47 @@ export function ProfilePage() {
 /* ───────────── Calendar ───────────── */
 
 export function CalendarPage() {
+  const { user } = useAuth();
+  const seminars = useSeminars();
+  const upcoming = (seminars ?? []).filter((s) => s.eventAt && Date.parse(s.eventAt) > Date.now() - 2 * 3600_000);
+  const base = user ? ROLE_HOME[user.role] : '/student';
   return (
     <>
-      <PageHeader title="Calendar" description="Seminars, live classes and important dates." />
+      <PageHeader title="Calendar" description="Seminars and special classes. Teachers and admins add them from Announcements." />
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <MonthCalendar full />
         <aside className="surface p-6">
-          <h2 className="text-lg font-bold tracking-tight text-brand-600">Upcoming events</h2>
-          <div className="mt-6 flex flex-col items-center text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-tile-blue text-brand-600">
-              <CalendarDays className="h-5 w-5" aria-hidden />
-            </span>
-            <p className="mt-3 text-sm font-semibold">Nothing scheduled yet</p>
-            <p className="mt-1 text-sm text-slate-500">Seminars and live classes will show up here once they’re scheduled.</p>
-          </div>
+          <h2 className="text-lg font-bold tracking-tight text-brand-600">Upcoming seminars</h2>
+          {seminars && upcoming.length === 0 && (
+            <div className="mt-6 flex flex-col items-center text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-tile-blue text-brand-600">
+                <CalendarDays className="h-5 w-5" aria-hidden />
+              </span>
+              <p className="mt-3 text-sm font-semibold">Nothing scheduled yet</p>
+              <p className="mt-1 text-sm text-slate-500">Seminars and special classes will show up here once they’re posted.</p>
+            </div>
+          )}
+          {upcoming.length > 0 && (
+            <ul className="mt-4 divide-y divide-slate-200/70">
+              {upcoming.map((s) => (
+                <li key={s.id} className="py-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-coral">{seminarWhen(s.eventAt!)}</p>
+                  <p className="mt-1 font-semibold text-slate-900">{s.title}</p>
+                  <p className="text-xs text-slate-500">by {s.author.name}</p>
+                  <div className="mt-2 flex gap-3 text-sm font-medium">
+                    {s.joinUrl && (
+                      <a href={s.joinUrl} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">
+                        Join link
+                      </a>
+                    )}
+                    <Link href={`${base}/announcements`} className="text-slate-600 hover:underline">
+                      Details
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </aside>
       </div>
     </>

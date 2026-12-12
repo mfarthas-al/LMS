@@ -9,7 +9,8 @@ import {
   type Role,
 } from '@lms/shared';
 import { useEffect, useState } from 'react';
-import { Alert, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, Toolbar } from '@/components/ui';
+import { Dropdown } from '@/components/Dropdown';
+import { Alert, PageHeader, Pagination, SearchInput, Segmented, Skeleton, Toolbar } from '@/components/ui';
 import { ActivityFeed } from '@/features/admin/components/ActivityFeed';
 import { communityApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -75,21 +76,23 @@ export default function Page() {
         />
         <Toolbar>
           <SearchInput value={search} onChange={setSearch} placeholder="Search by person’s name or email" />
-          <Select
+          <Dropdown<Role | ''>
             label="Done by"
-            className="sm:w-48 [&_label]:sr-only"
+            hideLabel
+            className="sm:w-48"
             value={role}
-            onChange={(e) => {
-              setRole(e.target.value as Role | '');
+            onChange={(v) => {
+              setRole(v);
               setPage(1);
             }}
-          >
-            <option value="">Anyone</option>
-            <option value="ADMIN">Admins</option>
-            <option value="TEACHER">Teachers</option>
-            <option value="STUDENT">Students</option>
-            <option value="SUPER_ADMIN">Super admins</option>
-          </Select>
+            options={[
+              { value: '', label: 'Anyone' },
+              { value: 'ADMIN', label: 'Admins' },
+              { value: 'TEACHER', label: 'Teachers' },
+              { value: 'STUDENT', label: 'Students' },
+              { value: 'SUPER_ADMIN', label: 'Super admins' },
+            ]}
+          />
         </Toolbar>
 
         <Alert>{error}</Alert>

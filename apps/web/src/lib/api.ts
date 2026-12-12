@@ -1,4 +1,12 @@
-import { createApiClient, createAuthApi, createCommunityApi, createCoursesApi, createEnrollApi, createLearnApi } from '@lms/api-client';
+import {
+  createApiClient,
+  createAuthApi,
+  createCommunityApi,
+  createCoursesApi,
+  createEnrollApi,
+  createFinanceApi,
+  createLearnApi,
+} from '@lms/api-client';
 
 const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
 
@@ -26,3 +34,4 @@ export const coursesApi = createCoursesApi(api);
 export const learnApi = createLearnApi(api);
 export const enrollApi = createEnrollApi(api);
 export const communityApi = createCommunityApi(api);
+export const financeApi = createFinanceApi(api);

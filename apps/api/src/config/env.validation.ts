@@ -37,6 +37,8 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(['local', 'database']).default('local'),
   /** Folder for local-disk storage. */
   STORAGE_LOCAL_DIR: z.string().default('uploads'),
+  /** YouTube Data API key, used only to read video lengths. Optional: without it lengths come from the player. */
+  YOUTUBE_API_KEY: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   PAYHERE_MERCHANT_ID: z.string().optional(),

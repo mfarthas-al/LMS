@@ -231,13 +231,13 @@ export function EmptyState({
 
 /* ───────────────────────── Form fields ───────────────────────── */
 
-const inputBase = cn(
+export const inputBase = cn(
   'block w-full rounded-xl border bg-white px-3.5 text-[15px] text-slate-900 outline-none transition',
   'placeholder:text-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/10',
   'disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500',
 );
 
-function FieldMessage({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+export function FieldMessage({ id, error, hint }: { id: string; error?: string; hint?: string }) {
   if (error)
     return (
       <p id={`${id}-error`} className="flex items-center gap-1.5 text-sm text-red-600">
@@ -254,7 +254,7 @@ function FieldMessage({ id, error, hint }: { id: string; error?: string; hint?: 
   return null;
 }
 
-function Label({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
+export function Label({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
   return (
     <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-700">
       {children}
@@ -300,24 +300,28 @@ export function Field({ label, error, hint, className, icon: Icon, ...props }: F
   );
 }
 
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string };
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string; hint?: string };
 
-export function Select({ label, className, children, ...props }: SelectProps) {
+export function Select({ label, className, children, error, hint, ...props }: SelectProps) {
   const id = useId();
   return (
     <div className={cn('space-y-1.5', className)}>
       <Label htmlFor={id}>{label}</Label>
       <select
         id={id}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className={cn(
           inputBase,
-          'h-11 appearance-none border-slate-200 bg-[length:16px] bg-[right_0.65rem_center] bg-no-repeat pr-9',
+          'h-11 appearance-none bg-[length:16px] bg-[right_0.65rem_center] bg-no-repeat pr-9',
+          error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10' : 'border-slate-200',
           "bg-[url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='m6 9 6 6 6-6'/%3e%3c/svg%3e\")]",
         )}
         {...props}
       >
         {children}
       </select>
+      <FieldMessage id={id} error={error} hint={hint} />
     </div>
   );
 }
@@ -573,7 +577,7 @@ export function Toolbar({ children, className }: { children: ReactNode; classNam
   return (
     <div
       className={cn(
-        'mb-6 flex flex-col gap-3 rounded-full bg-white p-2 ring-1 ring-black/[0.05] max-sm:rounded-3xl sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
+        'relative z-20 mb-6 flex flex-col gap-3 rounded-full bg-white p-2 ring-1 ring-black/[0.05] max-sm:rounded-3xl sm:flex-row sm:flex-wrap sm:items-center sm:justify-between',
         className,
       )}
     >

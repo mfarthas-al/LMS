@@ -4,11 +4,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   bundlePriceCents,
   subjectName,
+  isExamLevel,
   isAdminRole,
   type CourseCreateInput,
   type CourseListQuery,
@@ -28,6 +30,7 @@ import { studentCountsByCourse } from '../../common/course-access';
 import type { RequestUser } from '../../common/types/request-user';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { LessonDurationsService } from './lesson-durations.service';
 import { YouTubeService } from './youtube.service';
 
 
@@ -70,6 +73,8 @@ export class CoursesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly youtube: YouTubeService,
+    // Optional so unit tests can build the service without it.
+    @Optional() private readonly durations?: LessonDurationsService,
   ) {}
 
   // ---------- courses ----------
@@ -104,6 +109,7 @@ export class CoursesService {
   }
 
   async get(actor: RequestUser, courseId: string): Promise<ManagedCourse> {
+    await this.durations?.fillMissing(courseId);
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, include: managedInclude });
     if (!course || !this.canView(actor, course.teacherId)) throw notFound();
     const enrolled = (await studentCountsByCourse(this.prisma, [courseId])).get(courseId) ?? 0;
@@ -123,7 +129,7 @@ export class CoursesService {
         teacherId,
         title: subjectName(input),
         description: input.description ?? null,
-        grade: input.grade,
+        grade: isExamLevel(input.level) ? (input.grade ?? null) : null,
         subject: input.subject,
         medium: input.medium,
         level: input.level,
@@ -178,9 +184,17 @@ export class CoursesService {
         });
         const subject = fields.subject ?? cur?.subject;
         const level = (fields.level ?? cur?.level) as Level | null | undefined;
-        const grade = fields.grade ?? cur?.grade;
+        const grade = fields.grade !== undefined ? fields.grade : cur?.grade;
         const medium = (fields.medium ?? cur?.medium) as Medium | null | undefined;
-        if (subject && level && grade && medium) title = subjectName({ subject, level, grade, medium });
+        if (isExamLevel(level) && !grade) {
+          throw new BadRequestException({
+            code: 'EXAM_YEAR_REQUIRED',
+            message: 'Enter the exam year',
+            fieldErrors: { grade: ['Enter the exam year'] },
+          });
+        }
+        if (level && !isExamLevel(level)) fields.grade = null;
+        if (subject && level && medium) title = subjectName({ subject, level, grade, medium });
       }
       const updated = await this.prisma.course.update({
         where: { id: courseId },
@@ -222,6 +236,7 @@ export class CoursesService {
         {},
         ip,
       );
+      if (isPublished) await this.markLessonsPublished(courseId);
     }
     return this.get(actor, courseId);
   }
@@ -248,7 +263,13 @@ export class CoursesService {
     const course = await this.ownCourse(actor, courseId);
     const last = await this.prisma.unit.aggregate({ where: { courseId }, _max: { position: true } });
     const unit = await this.prisma.unit.create({
-      data: { courseId, title: input.title, priceCents: input.priceCents, position: (last._max.position ?? 0) + 1 },
+      data: {
+        courseId,
+        title: input.title,
+        priceCents: input.priceCents,
+        hasHandout: input.hasHandout ?? false,
+        position: (last._max.position ?? 0) + 1,
+      },
     });
     await this.syncPrice(courseId);
     await this.trail(
@@ -256,7 +277,7 @@ export class CoursesService {
       'unit.created',
       course,
       { targetType: 'Unit', targetId: unit.id },
-      { unitTitle: unit.title, priceCents: unit.priceCents },
+      { unitTitle: unit.title, priceCents: unit.priceCents, ...(unit.hasHandout ? { hasHandout: true } : {}) },
       ip,
     );
     return this.touchAndGet(actor, courseId);
@@ -269,6 +290,7 @@ export class CoursesService {
       data: {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
+        ...(input.hasHandout !== undefined ? { hasHandout: input.hasHandout } : {}),
       },
     });
     if (input.priceCents !== undefined && input.priceCents !== unit.priceCents) await this.syncPrice(unit.courseId);
@@ -283,6 +305,7 @@ export class CoursesService {
         ...(input.priceCents !== undefined && input.priceCents !== unit.priceCents
           ? { fromPriceCents: unit.priceCents, priceCents: input.priceCents }
           : {}),
+        ...(input.hasHandout !== undefined ? { hasHandout: input.hasHandout } : {}),
       },
       ip,
     );
@@ -329,6 +352,7 @@ export class CoursesService {
         title: input.title,
         description: input.description ?? null,
         youtubeVideoId: videoId,
+        durationSeconds: (await this.durations?.lookup(videoId)) ?? null,
         isFreePreview: input.isFreePreview ?? false,
         position: (last._max.position ?? 0) + 1,
       },
@@ -341,6 +365,7 @@ export class CoursesService {
       { unitTitle: unit.title, lessonTitle: lesson.title, hasVideo: !!videoId },
       ip,
     );
+    await this.markLessonsPublished(unit.courseId);
     return this.touchAndGet(actor, unit.courseId);
   }
 
@@ -348,11 +373,16 @@ export class CoursesService {
     const lesson = await this.ownLesson(actor, lessonId);
     const { youtubeUrl, ...rest } = input;
     if (youtubeUrl && youtubeUrl !== lesson.youtubeVideoId) await this.youtube.assertUsable(youtubeUrl);
+    const videoChanged = youtubeUrl !== undefined && youtubeUrl !== lesson.youtubeVideoId;
     await this.prisma.lesson.update({
       where: { id: lessonId },
-      data: { ...rest, ...(youtubeUrl !== undefined ? { youtubeVideoId: youtubeUrl } : {}) },
+      data: {
+        ...rest,
+        ...(videoChanged
+          ? { youtubeVideoId: youtubeUrl, durationSeconds: (await this.durations?.lookup(youtubeUrl)) ?? null }
+          : {}),
+      },
     });
-    const videoChanged = youtubeUrl !== undefined && youtubeUrl !== lesson.youtubeVideoId;
     await this.trail(
       actor,
       'lesson.updated',
@@ -365,7 +395,23 @@ export class CoursesService {
       },
       ip,
     );
+    await this.markLessonsPublished(lesson.unit.courseId);
     return this.touchAndGet(actor, lesson.unit.courseId);
+  }
+
+  /**
+   * Stamp publishedAt on lessons students can now watch for the first time (they have a video and
+   * the subject is published). Feeds the "new lesson" cards; later edits don't make a lesson new again.
+   */
+  private async markLessonsPublished(courseId: string) {
+    await this.prisma.lesson.updateMany({
+      where: {
+        publishedAt: null,
+        youtubeVideoId: { not: null },
+        unit: { courseId, course: { isPublished: true } },
+      },
+      data: { publishedAt: new Date() },
+    });
   }
 
   async removeLesson(actor: RequestUser, lessonId: string, ip?: string): Promise<ManagedCourse> {
@@ -566,6 +612,7 @@ function toManaged(c: ManagedRow, actor: RequestUser, enrolledCount: number): Ma
       title: u.title,
       position: u.position,
       priceCents: u.priceCents,
+      hasHandout: u.hasHandout,
       lessons: u.lessons.map((l) => ({
         id: l.id,
         title: l.title,
@@ -573,6 +620,7 @@ function toManaged(c: ManagedRow, actor: RequestUser, enrolledCount: number): Ma
         position: l.position,
         isFreePreview: l.isFreePreview,
         youtubeVideoId: l.youtubeVideoId,
+        durationSeconds: l.durationSeconds,
       })),
     })),
   };

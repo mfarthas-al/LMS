@@ -1,7 +1,10 @@
 'use client';
 
+import type { Announcement } from '@lms/shared';
 import { Bookmark, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { useState } from 'react';
+import { colomboDay } from '@/features/announcements/seminar';
+import { useSeminars } from '@/features/announcements/useSeminars';
 import { cn } from '@/lib/utils';
 
 /** "3 hrs 20 mins" from seconds. */
@@ -57,8 +60,18 @@ export function SaveButton({ saved, onToggle, className }: { saved: boolean; onT
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** Month calendar. `full` shows a large grid (calendar page); otherwise a compact widget. */
+/**
+ * Month calendar with the viewer's seminars marked. `full` shows a large grid with seminar titles
+ * (calendar page); otherwise a compact widget with a coral dot on seminar days.
+ */
 export function MonthCalendar({ full }: { full?: boolean }) {
+  const seminars = useSeminars();
+  const byDay = new Map<string, Announcement[]>();
+  for (const s of seminars ?? []) {
+    if (!s.eventAt) continue;
+    const k = colomboDay(s.eventAt);
+    byDay.set(k, [...(byDay.get(k) ?? []), s]);
+  }
   const today = new Date();
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const year = cursor.getFullYear();
@@ -68,6 +81,7 @@ export function MonthCalendar({ full }: { full?: boolean }) {
   const cells = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const isToday = (d: number) => d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+  const dayKey = (d: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
   return (
     <div className={cn('surface', full ? 'p-6' : 'p-5')}>
@@ -98,20 +112,38 @@ export function MonthCalendar({ full }: { full?: boolean }) {
             {full ? w : w[0]}
           </span>
         ))}
-        {cells.map((d, i) => (
-          <span
-            key={i}
-            className={cn(
-              'flex items-center justify-center rounded-full text-sm tabular-nums',
-              full ? 'h-14 rounded-xl border border-slate-100 sm:h-20 sm:items-start sm:justify-end sm:p-2' : 'mx-auto h-8 w-8',
-              d && isToday(d) && (full ? 'border-brand-300 bg-brand-50 font-semibold text-brand-700' : 'bg-brand-600 font-semibold text-white shadow-glow'),
-              d && !isToday(d) && 'text-slate-700',
-              !d && 'border-transparent',
-            )}
-          >
-            {d}
-          </span>
-        ))}
+        {cells.map((d, i) => {
+          const events = d ? (byDay.get(dayKey(d)) ?? []) : [];
+          return (
+            <span
+              key={i}
+              title={events.map((e) => e.title).join(', ') || undefined}
+              className={cn(
+                'relative flex items-center justify-center rounded-full text-sm tabular-nums',
+                full ? 'h-14 flex-col rounded-xl border border-slate-100 sm:h-24 sm:items-stretch sm:justify-start sm:p-2' : 'mx-auto h-8 w-8',
+                d && isToday(d) && (full ? 'border-brand-300 bg-brand-50 font-semibold text-brand-700' : 'bg-brand-600 font-semibold text-white shadow-glow'),
+                d && !isToday(d) && 'text-slate-700',
+                full && events.length > 0 && 'border-coral-200 bg-coral-50',
+                !d && 'border-transparent',
+              )}
+            >
+              <span className={cn(full && 'sm:self-end')}>{d}</span>
+              {events.length > 0 &&
+                (full ? (
+                  <span className="mt-1 hidden min-w-0 flex-col gap-0.5 sm:flex">
+                    {events.slice(0, 2).map((e) => (
+                      <span key={e.id} className="truncate rounded-md bg-coral px-1.5 py-0.5 text-left text-[11px] font-semibold text-white">
+                        {e.title}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span aria-hidden className="absolute bottom-0.5 h-1 w-1 rounded-full bg-coral" />
+                ))}
+              {events.length > 0 && <span className="sr-only">: {events.map((e) => e.title).join(', ')}</span>}
+            </span>
+          );
+        })}
       </div>
     </div>
   );

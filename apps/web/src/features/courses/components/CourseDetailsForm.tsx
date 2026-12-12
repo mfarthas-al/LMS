@@ -7,6 +7,7 @@ import {
   type CourseCreateInput,
   type ManagedCourse,
   type Medium,
+  isExamLevel,
   LEVEL_LABEL,
   LEVELS,
   STREAM_LABEL,
@@ -16,7 +17,8 @@ import {
   type Stream,
 } from '@lms/shared';
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Field, Select, TextArea } from '@/components/ui';
+import { Dropdown } from '@/components/Dropdown';
+import { Alert, Button, Field, TextArea } from '@/components/ui';
 import { apiErrors, validate, type FieldErrors } from '@/lib/forms';
 
 /** Rupees as typed ("2500", "2,500.50") → cents, or NaN. */
@@ -63,7 +65,7 @@ export function CourseDetailsForm({
     setFormError('');
     const { data, errors } = validate(courseCreateSchema, {
       description,
-      grade,
+      grade: isExamLevel(level || null) ? grade : '',
       subject,
       medium: medium || undefined,
       level: level || undefined,
@@ -91,25 +93,20 @@ export function CourseDetailsForm({
       <Alert>{formError}</Alert>
       {teachers !== undefined && (
         <div className="space-y-1.5">
-          <Select
+          <Dropdown
             label="Teacher"
             value={teacherId}
-            onChange={(e) => setTeacherId(e.target.value)}
+            onChange={setTeacherId}
             disabled={!teachers}
-            aria-invalid={!!errors.teacherId}
-          >
-            <option value="">{teachers ? 'Choose a teacher…' : 'Loading teachers…'}</option>
-            {/* Keep the current owner selectable even if their account isn't in the list. */}
-            {initial && !teachers?.some((t) => t.id === initial.teacher.id) && (
-              <option value={initial.teacher.id}>{initial.teacher.name}</option>
-            )}
-            {teachers?.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-                {t.role === 'ADMIN' ? ' (Admin)' : ''}
-              </option>
-            ))}
-          </Select>
+            placeholder={teachers ? 'Choose a teacher…' : 'Loading teachers…'}
+            options={[
+              // Keep the current owner selectable even if their account isn't in the list.
+              ...(initial && !teachers?.some((t) => t.id === initial.teacher.id)
+                ? [{ value: initial.teacher.id, label: initial.teacher.name }]
+                : []),
+              ...(teachers ?? []).map((t) => ({ value: t.id, label: t.name, description: t.role === 'ADMIN' ? 'Admin' : undefined })),
+            ]}
+          />
           {errors.teacherId ? (
             <p className="text-sm text-red-600">{errors.teacherId}</p>
           ) : (
@@ -126,32 +123,35 @@ export function CourseDetailsForm({
         rows={4}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select label="Level" value={level} onChange={(e) => setLevel(e.target.value as Level | '')} aria-invalid={!!errors.level}>
-          <option value="">Choose…</option>
-          {LEVELS.map((l) => (
-            <option key={l} value={l}>
-              {LEVEL_LABEL[l]}
-            </option>
-          ))}
-        </Select>
-        {level === 'AL' && (
-          <Select label="A/L stream" value={stream} onChange={(e) => setStream(e.target.value as Stream | '')}>
-            <option value="">Not set</option>
-            {STREAMS.map((st) => (
-              <option key={st} value={st}>
-                {STREAM_LABEL[st]}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Field
-          label="Exam year / batch"
-          placeholder="e.g. 2027"
-          value={grade}
-          onChange={(e) => setGrade(e.target.value)}
-          error={errors.grade}
-          required
+        <Dropdown
+          label="Grade / level"
+          value={level}
+          onChange={setLevel}
+          options={LEVELS.map((l) => ({
+            value: l,
+            label: LEVEL_LABEL[l],
+            description: l === 'OL' ? 'Grades 10–11' : l === 'AL' ? 'Grades 12–13' : undefined,
+          }))}
+          error={errors.level}
         />
+        {level === 'AL' && (
+          <Dropdown<Stream | ''>
+            label="A/L stream"
+            value={stream}
+            onChange={setStream}
+            options={[{ value: '', label: 'Not set (common subject)' }, ...STREAMS.map((st) => ({ value: st, label: STREAM_LABEL[st] }))]}
+          />
+        )}
+        {(level === '' || isExamLevel(level)) && (
+          <Field
+            label="Exam year / batch"
+            placeholder="e.g. 2027"
+            value={grade}
+            onChange={(e) => setGrade(e.target.value)}
+            error={errors.grade}
+            required
+          />
+        )}
         <Field
           label="Subject"
           placeholder="e.g. ICT"
@@ -160,18 +160,14 @@ export function CourseDetailsForm({
           error={errors.subject}
           required
         />
-        <Select label="Medium" value={medium} onChange={(e) => setMedium(e.target.value as Medium | '')} aria-invalid={!!errors.medium}>
-          <option value="">Choose…</option>
-          {MEDIUMS.map((m) => (
-            <option key={m} value={m}>
-              {MEDIUM_LABEL[m]}
-            </option>
-          ))}
-        </Select>
+        <Dropdown
+          label="Medium"
+          value={medium}
+          onChange={setMedium}
+          options={MEDIUMS.map((m) => ({ value: m, label: MEDIUM_LABEL[m] }))}
+          error={errors.medium}
+        />
       </div>
-      {(errors.level || errors.medium) && (
-        <p className="text-sm text-red-600">{[errors.level, errors.medium].filter(Boolean).join(' · ')}</p>
-      )}
       <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Students will see this name</p>
         <p className="mt-0.5 text-[15px] font-semibold text-slate-900">

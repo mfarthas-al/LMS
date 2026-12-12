@@ -7,6 +7,7 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { Avatar, Badge } from '@/components/ui';
 import { useSaved } from '@/features/extras/saved';
 import { formatDuration, Rating, SaveButton } from '@/features/extras/widgets';
+import { ProgressBar } from '@/features/progress/progress';
 import { CourseCover } from './CourseCover';
 
 export function ViewerBadge({ course }: { course: CatalogCourse }) {
@@ -112,6 +113,18 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
             </span>
           )}
         </div>
+
+        {course.progress && course.progress.totalLessons > 0 && (
+          <div className="-mt-1 mb-5">
+            <div className="mb-1.5 flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-600">
+                {course.progress.completedLessons} of {course.progress.totalLessons} watched
+              </span>
+              <span className="font-semibold tabular-nums text-slate-500">{course.progress.percent}%</span>
+            </div>
+            <ProgressBar percent={course.progress.percent} label={`${course.title} progress`} />
+          </div>
+        )}
 
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-200/70 pt-4">
           {enrolled ? (
