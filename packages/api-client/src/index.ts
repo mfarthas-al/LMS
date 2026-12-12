@@ -284,7 +284,8 @@ export function createEnrollApi(api: ApiClient) {
     enrollFree: (courseId: string) => api.post<CatalogCourseDetail>(`/catalog/courses/${id(courseId)}/enroll`),
     myCourses: () => api.get<CatalogCourse[]>('/me/courses'),
 
-    bankDetails: () => api.get<BankDetails | null>('/payments/bank-details'),
+    // Before an admin saves the account the API sends an empty body; treat that as "none", not "loading".
+    bankDetails: () => api.get<BankDetails | null | undefined>('/payments/bank-details').then((b) => b ?? null),
     /** form: slip (File) + courseId, optional unitId (one unit; leave out to buy all units), reference, amount, paidAt. */
     submitSlip: (form: FormData) => api.post<StudentPayment>('/payments/manual', form),
     myPayments: () => api.get<StudentPayment[]>('/payments/mine'),

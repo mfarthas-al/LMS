@@ -9,9 +9,17 @@ changed or deployed.
 
 ---
 
+## 2026-12-13 — Checkout stuck on "Loading…" fixed
+
+- On the live site the checkout page never finished loading. No bank account had been saved there,
+  so the API answered with an empty body, which the app read as "still loading". The API client now
+  treats that as "no bank details", and checkout shows "Bank details haven't been set up yet" with
+  Submit turned off. Students can pay once the super admin saves the account in Admin → Settings.
+
 ## 2026-12-11 — Teacher earnings, finance and Explore by stream
 
-Local only (branch `feat/student-feed`, test database), not released yet. From the "LMS Feature
+Released 2026-12-12 (merged into main, commit c3b9bb4; Render and Vercel deployed, live database
+updated). From the "LMS Feature
 Proposal" PDF; instalments and messaging are left for later.
 
 - **Teacher share:** every teacher gets **80%** by default. The super admin can set a different share
@@ -57,7 +65,7 @@ Proposal" PDF; instalments and messaging are left for later.
 
 ## 2026-12-11 — Video lengths and watching progress
 
-Local only (branch `feat/student-feed`, test database), not released yet.
+Released 2026-12-12 with the finance work (commit c3b9bb4).
 
 - **Video lengths:** read from the YouTube Data API (`YOUTUBE_API_KEY`, optional). Looked up when a
   teacher saves a lesson; older lessons are filled in the next time their subject is opened. Without
