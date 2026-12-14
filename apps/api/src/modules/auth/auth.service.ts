@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import { levelForGrade, sriLankaYear, type ChangePasswordInput, type LoginInput, type RegisterInput, type SessionInfo } from '@lms/shared';
+import { isPendingTeacher, levelForGrade, sriLankaYear, type ChangePasswordInput, type LoginInput, type RegisterInput, type SessionInfo } from '@lms/shared';
 import type Redis from 'ioredis';
 import { isUniqueViolation } from '../../common/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
@@ -27,7 +27,8 @@ const LOGIN_LOCKOUT_SECONDS = 15 * 60;
  * Email + password authentication.
  * - Self sign-up is limited to STUDENT and TEACHER (registerSchema); admins are created in AdminModule,
  *   the super admin only by the seed script.
- * - Self-registered accounts are active immediately; there is no approval or phone verification step.
+ * - Self-registered students are active immediately. Self-registered teachers start switched off and
+ *   get no session until an admin approves them (switches the account on); there is no phone check.
  * - Students give their grade (1-11 or A/L), stream (A/L) and medium; it moves up each January.
  * - Forgotten passwords are reset by an admin (AdminService.resetPassword issues a temporary password).
  */
@@ -45,8 +46,10 @@ export class AuthService {
   async register(
     input: RegisterInput,
     meta: ClientMeta,
-  ): Promise<{ user: User; tokens: IssuedTokens }> {
+  ): Promise<{ user: User; tokens: IssuedTokens | null }> {
     const passwordHash = await this.passwords.hash(input.password);
+    // Teachers who sign up themselves wait for an admin to switch the account on.
+    const needsApproval = input.role === 'TEACHER';
     let user: User;
     try {
       user = await this.prisma.user.create({
@@ -59,7 +62,8 @@ export class AuthService {
           ...studentFields(input),
           passwordHash,
           passwordChangedAt: new Date(),
-          lastLoginAt: new Date(),
+          isActive: !needsApproval,
+          lastLoginAt: needsApproval ? null : new Date(),
         },
       });
     } catch (err) {
@@ -79,13 +83,13 @@ export class AuthService {
       throw err;
     }
     const [tokens] = await Promise.all([
-      this.sessions.create(user, meta),
+      needsApproval ? null : this.sessions.create(user, meta),
       this.audit.log({
         action: 'auth.register',
         actorId: user.id,
         targetType: 'User',
         targetId: user.id,
-        metadata: { role: user.role },
+        metadata: { role: user.role, ...(needsApproval ? { pendingApproval: true } : {}) },
         ip: meta.ip,
       }),
     ]);
@@ -125,6 +129,12 @@ export class AuthService {
       });
     }
     if (!user.isActive) {
+      if (isPendingTeacher({ ...user, createdBy: user.createdById })) {
+        throw new ForbiddenException({
+          code: 'ACCOUNT_PENDING',
+          message: 'Your teacher account is waiting for approval. You can sign in once an admin approves it.',
+        });
+      }
       throw new ForbiddenException({
         code: 'ACCOUNT_DISABLED',
         message: 'This account has been disabled',

@@ -21,7 +21,7 @@ export function RequireAuth({ roles, children }: { roles: Role[]; children: Reac
   useEffect(() => {
     if (user === undefined) return;
     if (user === null) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
     } else if (!allowed) {
       router.replace(nextStepFor(user, pathname));
     }

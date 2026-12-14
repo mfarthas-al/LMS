@@ -9,6 +9,31 @@ changed or deployed.
 
 ---
 
+## 2026-12-13 — Fixes from the website audit (part 1, public pages)
+
+Local only, not released yet.
+
+- **Phones:** the stream section no longer runs off the screen, so "View subject" can be tapped
+  (UI-1); the home page has a menu button for Free classes, Streams, Teachers and FAQ (NAV-2);
+  footer links and "View subject" are bigger tap targets; the search box hint fits.
+- **Sign-in keeps where you were going:** a search or filter (e.g. /student/courses?q=Physics)
+  survives the trip through the login page (BUG-1).
+- **Stream links:** "Browse A/L Physical Science" etc. open Explore already filtered to that stream
+  (NAV-1); the "Popular" chips search the subject within its level straight away (BUG-3).
+- "Most purchased" renamed "Popular in this stream", without "0 students enrolled" (BUG-5). Free
+  classes: arrows only when there are more cards than fit (BUG-4), and a message when a level has
+  none (UI-3). "Teach with us" pre-selects Teacher on the sign-up form (NAV-5).
+- Browser-tab icon and robots.txt (signed-in areas kept out of search engines).
+- **Teachers need approval (SEC-1):** a teacher who signs up is created switched off and gets no
+  session; the sign-up page says the team will check the account. Signing in before then says
+  "waiting for approval" instead of "disabled". In Admin → Users they show as "Waiting for approval"
+  with an Approve button (the existing enable switch, logged as "approved a teacher account").
+  Students still go straight in; teachers created by an admin are unaffected; the mobile app only
+  signs up students. Tests: teacher-approval.spec.ts.
+- Checked already in place: the real visitor IP is used for rate limits behind the proxy (SEC-3);
+  sign-in has a stricter limit plus a per-account lockout (SEC-4); sign-up can only create
+  students or teachers.
+
 ## 2026-12-13 — Checkout stuck on "Loading…" fixed
 
 - On the live site the checkout page never finished loading. No bank account had been saved there,

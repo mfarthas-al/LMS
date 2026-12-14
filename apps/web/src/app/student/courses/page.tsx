@@ -29,6 +29,13 @@ const LEVEL_OPTIONS = [
   ...LEVELS.filter((l) => l !== 'OL' && l !== 'AL').map((l) => ({ value: l, label: LEVEL_LABEL[l] })),
 ];
 
+/** A dropdown key from URL params, or '' when they don't name a known grade or stream. */
+function levelKeyFrom(level: string | null, stream: string | null): string {
+  if (!level || !(LEVELS as readonly string[]).includes(level)) return '';
+  if (level === 'AL' && stream && (STREAMS as readonly string[]).includes(stream)) return `AL:${stream}`;
+  return level;
+}
+
 function splitLevel(v: string): { level?: Level; stream?: Stream } {
   if (!v) return {};
   const [level, stream] = v.split(':') as [Level, Stream | undefined];
@@ -44,15 +51,24 @@ export default function Page() {
 }
 
 function Browse() {
-  const urlQuery = useSearchParams().get('q') ?? '';
+  const params = useSearchParams();
+  const urlQuery = params.get('q') ?? '';
+  // Links like the home page's "Browse A/L Bio Science" arrive with ?level=AL&stream=BIO_SCIENCE.
+  const urlLevel = levelKeyFrom(params.get('level'), params.get('stream'));
   const [search, setSearch] = useState(urlQuery);
   // The top-bar search navigates here with ?q=.
   useEffect(() => setSearch(urlQuery), [urlQuery]);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   // Subjects for the student's grade, stream and medium first; "All subjects" shows everything.
-  const [scope, setScope] = useState<'mine' | 'all'>('mine');
-  const [levelKey, setLevelKey] = useState('');
+  const [scope, setScope] = useState<'mine' | 'all'>(urlLevel ? 'all' : 'mine');
+  const [levelKey, setLevelKey] = useState(urlLevel);
+  useEffect(() => {
+    if (!urlLevel) return;
+    setLevelKey(urlLevel);
+    setScope('all');
+    setPage(1);
+  }, [urlLevel]);
   const [sort, setSort] = useState<CatalogSort>('popular');
   const [data, setData] = useState<Paginated<CatalogCourse> | null>(null);
   const [error, setError] = useState('');

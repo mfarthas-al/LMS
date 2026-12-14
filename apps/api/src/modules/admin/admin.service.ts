@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
+  isPendingTeacher,
   CREATABLE_ROLES,
   type AdminCreateUserInput,
   type AdminCreateUserResponse,
@@ -114,9 +115,10 @@ export class AdminService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const u = await tx.user.update({ where: { id: target.id }, data: { isActive }, include: withCreator });
       if (!isActive) await this.sessions.revokeAllForUser(target.id, undefined, tx);
+      const approving = isActive && isPendingTeacher({ ...target, createdBy: target.createdById });
       await this.audit.log(
         {
-          action: isActive ? 'user.activated' : 'user.deactivated',
+          action: approving ? 'user.approved' : isActive ? 'user.activated' : 'user.deactivated',
           actorId: actor.id,
           targetType: 'User',
           targetId: target.id,

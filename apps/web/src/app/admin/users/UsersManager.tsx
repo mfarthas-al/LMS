@@ -3,6 +3,7 @@
 import {
   adminCreateUserSchema,
   CREATABLE_ROLES,
+  isPendingTeacher,
   type AdminCreateUserResponse,
   type AdminUserRow,
   type Paginated,
@@ -379,9 +380,9 @@ function UserRow({
               className={cn(row.isActive && 'text-red-600 hover:bg-red-50 hover:text-red-700')}
               loading={busy === 'status'}
               onClick={toggle}
-              aria-label={row.isActive ? 'Disable account' : 'Enable account'}
+              aria-label={row.isActive ? 'Disable account' : isPendingTeacher(row) ? 'Approve teacher' : 'Enable account'}
             >
-              <span className="hidden xl:inline">{row.isActive ? 'Disable' : 'Enable'}</span>
+              <span className="hidden xl:inline">{row.isActive ? 'Disable' : isPendingTeacher(row) ? 'Approve' : 'Enable'}</span>
             </Button>
           </div>
         )}
@@ -391,6 +392,12 @@ function UserRow({
 }
 
 function StatusBadge({ row }: { row: AdminUserRow }) {
+  if (isPendingTeacher(row))
+    return (
+      <Badge tone="amber" dot>
+        Waiting for approval
+      </Badge>
+    );
   if (!row.isActive) return <Badge dot>Disabled</Badge>;
   if (row.mustChangePassword)
     return (

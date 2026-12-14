@@ -60,6 +60,8 @@ export interface AuthResponse {
   user: AuthUser;
   accessToken?: string;
   refreshToken?: string;
+  /** Teacher sign-ups: the account waits for an admin to approve it; no session is started. */
+  pendingApproval?: boolean;
 }
 
 export interface SessionInfo {
@@ -70,6 +72,14 @@ export interface SessionInfo {
   lastUsedAt: string;
   createdAt: string;
   current: boolean;
+}
+
+/**
+ * A teacher who signed up themselves and hasn't been approved yet: switched off, never signed in,
+ * not created by an admin.
+ */
+export function isPendingTeacher(u: { role: string; isActive: boolean; lastLoginAt: string | Date | null; createdBy?: unknown }): boolean {
+  return u.role === 'TEACHER' && !u.isActive && !u.lastLoginAt && !u.createdBy;
 }
 
 export interface AdminUserRow {

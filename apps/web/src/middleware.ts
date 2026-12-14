@@ -7,9 +7,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 export function middleware(req: NextRequest) {
   const hasSession = req.cookies.has('access_token') || req.cookies.has('refresh_token');
   if (!hasSession) {
-    const url = req.nextUrl.clone();
-    url.pathname = '/login';
-    url.searchParams.set('next', req.nextUrl.pathname);
+    // Keep the whole address (e.g. a search, /student/courses?q=Physics) so sign-in returns there.
+    const url = new URL('/login', req.url);
+    url.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

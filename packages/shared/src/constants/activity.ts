@@ -59,6 +59,7 @@ export const ACTIVITY_ACTION_LABEL: Record<string, string> = {
   'finance.share_changed': 'changed a teacher share',
   'user.created': 'created an account',
   'user.activated': 'activated an account',
+  'user.approved': 'approved a teacher account',
   'user.deactivated': 'deactivated an account',
   'user.password_reset_by_admin': 'reset a password',
   'auth.register': 'registered',

@@ -26,6 +26,8 @@ import {
   Search,
   Smartphone,
   Laptop,
+  Menu,
+  X,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -156,6 +158,7 @@ function TopNav({ signedIn, dashboardHref, dashboardLabel }: { signedIn: boolean
           ))}
         </nav>
         <div className="flex items-center gap-1.5">
+          <SectionMenu />
           {signedIn ? (
             <Link href={dashboardHref} className="rounded-full bg-[var(--ocean)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--ocean-2)]">
               {dashboardLabel}
@@ -176,6 +179,42 @@ function TopNav({ signedIn, dashboardHref, dashboardLabel }: { signedIn: boolean
   );
 }
 
+/** Phones: the section links (hidden in the bar below md) in a small drop-down. */
+function SectionMenu() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open]);
+  return (
+    <div className="md:hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={open ? 'Close menu' : 'Open menu'}
+        className="flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-black/[0.04]"
+      >
+        {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+      </button>
+      {open && (
+        <nav
+          aria-label="Sections"
+          className="absolute right-3 top-full z-40 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1.5 shadow-raised ring-1 ring-black/[0.06]"
+        >
+          {NAV.map((n) => (
+            <a key={n.href} href={n.href} onClick={() => setOpen(false)} className="block px-4 py-3 text-sm text-slate-700 hover:bg-[var(--sky)]">
+              {n.label}
+            </a>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 /* ───────────────────────── Hero ───────────────────────── */
 
 function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) {
@@ -185,12 +224,14 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
   // Popular = the most enrolled subjects, e.g. "A/L ICT".
   const popular = useMemo(() => {
     const seen = new Set<string>();
-    const out: string[] = [];
+    const out: { label: string; href: string }[] = [];
     for (const c of courses) {
       const label = [c.level ? LEVEL_LABEL[c.level] : null, c.subject].filter(Boolean).join(' ');
       if (c.subject && !seen.has(label)) {
         seen.add(label);
-        out.push(label);
+        // Search the subject within its level, e.g. ICT in O/L.
+        const params = new URLSearchParams({ q: c.subject, ...(c.level ? { level: c.level } : {}) });
+        out.push({ label, href: `/student/courses?${params}` });
       }
       if (out.length === 3) break;
     }
@@ -236,7 +277,7 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search a subject, grade or teacher"
+                placeholder="Search subjects or teachers"
                 aria-label="Search subjects"
                 className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-slate-400"
               />
@@ -265,14 +306,13 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
             <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-slate-500">Popular</span>
               {popular.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setQ(p.replace(/^(A\/L|O\/L)\s+/, ''))}
-                  className="rounded-full border border-black/[0.08] px-3 py-1 text-slate-700 transition hover:border-black/20 hover:bg-black/[0.02]"
+                <Link
+                  key={p.label}
+                  href={p.href}
+                  className="rounded-full border border-black/[0.08] px-3 py-1.5 text-slate-700 transition hover:border-black/20 hover:bg-black/[0.02]"
                 >
-                  {p}
-                </button>
+                  {p.label}
+                </Link>
               ))}
             </div>
           )}
@@ -409,6 +449,17 @@ function FreeClasses({ free }: { free: HomeCourse[] }) {
   const hasLevels = free.some((c) => c.level);
 
   const scroll = (dir: 1 | -1) => rail.current?.scrollBy({ left: dir * (rail.current.clientWidth * 0.8), behavior: 'smooth' });
+  // Show the arrows only when the cards don't all fit.
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const check = () => setOverflows(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown.length]);
 
   return (
     <section id="free-classes" className="scroll-mt-24 py-20">
@@ -434,6 +485,8 @@ function FreeClasses({ free }: { free: HomeCourse[] }) {
                   {l === 'ALL' ? 'All levels' : LEVEL_LABEL[l]}
                 </button>
               ))}
+            {overflows && (
+            <>
             <span className="mx-1 hidden h-6 w-px bg-black/10 sm:block" />
             <button type="button" onClick={() => scroll(-1)} aria-label="Previous" className="flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-black/[0.08] hover:ring-black/20">
               <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -441,8 +494,18 @@ function FreeClasses({ free }: { free: HomeCourse[] }) {
             <button type="button" onClick={() => scroll(1)} aria-label="Next" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ocean)] text-white hover:bg-[var(--ocean-2)]">
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
+            </>
+            )}
           </div>
         </SectionHead>
+        {shown.length === 0 && (
+          <p className="mt-8 rounded-[1.75rem] bg-white px-6 py-8 text-center text-slate-600 ring-1 ring-black/[0.05]">
+            No free {level === 'ALL' ? '' : `${LEVEL_LABEL[level]} `}classes yet.{' '}
+            <Link href={level === 'ALL' ? '/student/courses' : `/student/courses?level=${level}`} className="font-semibold text-[var(--ocean)] underline underline-offset-4">
+              Browse {level === 'ALL' ? '' : `${LEVEL_LABEL[level]} `}subjects
+            </Link>
+          </p>
+        )}
       </div>
 
       <div
@@ -527,7 +590,7 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
           </button>
         ))}
       </div>
-      <Reveal className="mt-6 grid gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <Reveal className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <div className="relative flex min-h-[17rem] flex-col justify-between overflow-hidden rounded-[1.75rem] bg-[var(--ocean)] p-7 text-white">
           {STREAM_ART[tab.key] && (
             <Image
@@ -551,27 +614,28 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
               {subjects.length > 0 && ` · ${subjects.join(', ')}`}
             </p>
           </div>
-          <Link href="/student/courses" className="relative mt-10 inline-flex w-fit items-center gap-2.5 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-sm font-semibold text-[var(--ocean)] transition hover:bg-[var(--sky)]">
+          <Link href={tab.key === 'OL' ? '/student/courses?level=OL' : `/student/courses?level=AL&stream=${tab.key}`} className="relative mt-10 inline-flex w-fit items-center gap-2.5 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-sm font-semibold text-[var(--ocean)] transition hover:bg-[var(--sky)]">
             Browse {tab.label}
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--coral)] text-white">
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </span>
           </Link>
         </div>
-        <div className="rounded-[1.75rem] bg-white p-3 ring-1 ring-black/[0.05] sm:p-5">
-          <p className="px-2 pt-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Most purchased in this stream</p>
+        <div className="min-w-0 rounded-[1.75rem] bg-white p-3 ring-1 ring-black/[0.05] sm:p-5">
+          <p className="px-2 pt-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Popular in this stream</p>
           <ol className="mt-2 divide-y divide-black/[0.05]">
             {top.map((c, i) => (
               <li key={c.id} className="flex items-center gap-4 px-2 py-4">
                 <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold', i === 0 ? 'bg-[var(--ocean)] text-white' : 'bg-[var(--sky)] text-slate-600')}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{c.title}</p>
+                  <p className="line-clamp-2 font-semibold leading-snug">{c.title}</p>
                   <p className="truncate text-sm text-slate-500">
-                    {c.teacher.name} · {c.enrolledCount} {c.enrolledCount === 1 ? 'student' : 'students'} enrolled
+                    {c.teacher.name}
+                    {c.enrolledCount > 0 && ` · ${c.enrolledCount} ${c.enrolledCount === 1 ? 'student' : 'students'} enrolled`}
                   </p>
                 </div>
                 <span className="hidden shrink-0 font-semibold sm:block">{c.priceCents === 0 ? 'Free' : c.fromUnitPriceCents != null ? `from ${formatLkr(c.fromUnitPriceCents)} / unit` : formatLkr(c.priceCents)}</span>
-                <Link href={courseHref(c.id)} className="shrink-0 px-2 text-sm font-semibold text-[var(--ocean)] underline decoration-[color:color-mix(in_srgb,var(--ocean)_30%,transparent)] decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
+                <Link href={courseHref(c.id)} className="shrink-0 px-2 py-2.5 text-sm font-semibold text-[var(--ocean)] underline decoration-[color:color-mix(in_srgb,var(--ocean)_30%,transparent)] decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
                   View subject
                 </Link>
               </li>
@@ -807,7 +871,7 @@ function Footer() {
       links: [
         { href: '/login', label: 'Sign in' },
         { href: '/register', label: 'Create account' },
-        { href: '/register', label: 'Teach with us' },
+        { href: '/register?role=teacher', label: 'Teach with us' },
         { href: '#faq', label: 'Help and FAQ' },
       ],
     },
@@ -827,10 +891,10 @@ function Footer() {
         {cols.map((c) => (
           <div key={c.title}>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/40">{c.title}</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-3 space-y-0.5 text-sm">
               {c.links.map((l) => (
                 <li key={l.label}>
-                  <Link href={l.href} className="text-white/80 transition hover:text-white">
+                  <Link href={l.href} className="inline-block py-1.5 text-white/80 transition hover:text-white">
                     {l.label}
                   </Link>
                 </li>

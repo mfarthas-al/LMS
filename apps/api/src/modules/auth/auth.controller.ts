@@ -74,6 +74,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
     const { user, tokens } = await this.auth.register(body, clientMeta(req, body.deviceName));
+    if (!tokens) return { user: this.users.toAuthUser(user), pendingApproval: true };
     return this.respond(req, res, user, tokens);
   }
 

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { Alert, Button, Card, Field } from '@/components/ui';
+import { Alert, Button, buttonClass, Card, Field } from '@/components/ui';
 import { DetailsFields, detailsPayload, emptyDetails, missingDetails, type DetailsValue } from '@/features/profile/DetailsFields';
 import { authApi } from '@/lib/api';
 import { nextStepFor } from '@/lib/auth';
@@ -15,19 +15,24 @@ import { cn } from '@/lib/utils';
 
 const ROLE_OPTIONS: { value: SelfRegisterRole; title: string; text: string; icon: typeof BookOpen }[] = [
   { value: 'STUDENT', title: 'Student', text: 'Join subjects and learn', icon: BookOpen },
-  { value: 'TEACHER', title: 'Teacher', text: 'Publish your own subjects', icon: Presentation },
+  { value: 'TEACHER', title: 'Teacher', text: 'Publish subjects (after approval)', icon: Presentation },
 ];
 
 export default function Page() {
   const router = useRouter();
   const { user, setUser } = useAuth();
   const [role, setRole] = useState<SelfRegisterRole>('STUDENT');
+  // "Teach with us" links here with ?role=teacher.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('role') === 'teacher') setRole('TEACHER');
+  }, []);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [details, setDetails] = useState<DetailsValue>(emptyDetails);
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(false);
 
   // Already signed in when opening the page â†’ skip the form. (While submitting, onSubmit navigates.)
   useEffect(() => {
@@ -51,6 +56,10 @@ export default function Page() {
     setLoading(true);
     try {
       const res = await authApi.register(data);
+      if (res.pendingApproval) {
+        setPending(true);
+        return;
+      }
       setUser(res.user);
       router.replace(nextStepFor(res.user));
     } catch (err) {
@@ -59,6 +68,21 @@ export default function Page() {
       setServerErrors(fields);
       setLoading(false);
     }
+  }
+
+  if (pending) {
+    return (
+      <Card>
+        <h1 className="text-[2rem] leading-tight tracking-[-0.035em]">Thanks for signing up</h1>
+        <p className="mt-3 text-slate-600">
+          Teacher accounts are checked by our team before they go live. We’ll switch yours on soon, then you can sign in
+          with <span className="font-medium text-slate-900">{email}</span>.
+        </p>
+        <Link href="/login" className={buttonClass('primary', 'md', 'mt-6')}>
+          Go to sign in
+        </Link>
+      </Card>
+    );
   }
 
   return (
