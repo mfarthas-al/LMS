@@ -101,6 +101,9 @@ export default function Page() {
   const owed = unit ? unit.priceCents : course.viewer.buyAllCents;
   const remaining = course.units.filter((u) => u.viewer.status !== 'owned' && u.priceCents > 0);
   const remainingCents = remaining.reduce((n, u) => n + u.priceCents, 0);
+  // Warn before sending: a slip for less than the price is rejected.
+  const typedCents = Math.round(Number(amount) * 100);
+  const amountShort = amount.trim() !== '' && Number.isFinite(typedCents) && typedCents > 0 && typedCents < owed;
   const what = unit ? `Unit ${unit.number} · ${unit.title}` : `All ${remaining.length} unit${remaining.length === 1 ? '' : 's'}`;
 
   const blocked = unitId
@@ -162,6 +165,11 @@ export default function Page() {
             </Step>
 
             <Step n={2} icon={FileUp} title="Upload your slip" description="Usually checked within a day.">
+              {!bank ? (
+                <p className="text-sm text-slate-600">
+                  You can upload your slip here once the institute adds its bank details. Nothing has been charged.
+                </p>
+              ) : (
               <form onSubmit={submit} className="space-y-5" noValidate>
                 <Alert>{formError}</Alert>
                 <div className="space-y-1.5">
@@ -216,6 +224,7 @@ export default function Page() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     error={errors.amount}
+                    hint={amountShort ? `This is less than the ${formatLkr(owed)} due. A slip for less than the full amount is rejected.` : undefined}
                     required
                   />
                 </div>
@@ -230,11 +239,12 @@ export default function Page() {
                   required
                 />
                 <div className="border-t border-slate-200/70 pt-5">
-                  <Button type="submit" size="lg" loading={loading} disabled={!bank} className="w-full sm:w-auto">
+                  <Button type="submit" size="lg" loading={loading} className="w-full sm:w-auto">
                     Submit slip for review
                   </Button>
                 </div>
               </form>
+              )}
             </Step>
           </div>
 

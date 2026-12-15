@@ -28,6 +28,7 @@ import { apiErrors } from '@/lib/forms';
 type Overview = {
   students: number;
   teachers: number;
+  teachersWaiting: number;
   published: number;
   courses: number;
   pendingTotal: number;
@@ -59,15 +60,17 @@ export default function Page() {
   useEffect(() => {
     Promise.all([
       authApi.admin.listUsers({ role: 'STUDENT', pageSize: 1 }),
-      authApi.admin.listUsers({ role: 'TEACHER', pageSize: 1 }),
+      authApi.admin.listUsers({ role: 'TEACHER', status: 'active', pageSize: 1 }),
+      authApi.admin.listUsers({ role: 'TEACHER', status: 'pending', pageSize: 1 }),
       coursesApi.list({ status: 'published', pageSize: 1 }),
       coursesApi.list({ pageSize: 1 }),
       enrollApi.admin.payments({ status: 'PENDING_REVIEW', pageSize: 5 }),
     ]).then(
-      ([students, teachers, published, courses, pending]) =>
+      ([students, teachers, waiting, published, courses, pending]) =>
         setData({
           students: students.total,
           teachers: teachers.total,
+          teachersWaiting: waiting.total,
           published: published.total,
           courses: courses.total,
           pendingTotal: pending.total,
@@ -107,7 +110,19 @@ export default function Page() {
               hint={data.pendingTotal > 0 ? 'Waiting for approval' : 'All caught up'}
             />
             <StatCard label="Students" value={data.students.toLocaleString()} icon={GraduationCap} />
-            <StatCard label="Teachers" value={data.teachers.toLocaleString()} icon={Presentation} tone="slate" />
+            <StatCard
+              label="Teachers"
+              value={data.teachers.toLocaleString()}
+              icon={Presentation}
+              tone={data.teachersWaiting > 0 ? 'amber' : 'slate'}
+              hint={
+                data.teachersWaiting > 0 ? (
+                  <Link href="/admin/users?status=pending" className="font-medium underline underline-offset-2">
+                    {data.teachersWaiting} waiting for approval
+                  </Link>
+                ) : undefined
+              }
+            />
             <StatCard
               label="Published subjects"
               value={data.published}

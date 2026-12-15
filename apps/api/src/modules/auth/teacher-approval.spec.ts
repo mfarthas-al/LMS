@@ -17,7 +17,7 @@ function setup(found?: Record<string, unknown>) {
   const sessions = { create: jest.fn(async () => ({ accessToken: 'a', refreshToken: 'r' })) };
   const users = { findByEmail: jest.fn(async () => found), syncGrade: jest.fn(async (u: unknown) => u) };
   const passwords = { hash: jest.fn(async () => 'hash'), verify: jest.fn(async () => true) };
-  const redis = { get: jest.fn(async () => null), del: jest.fn(), multi: jest.fn() };
+  const redis = { get: jest.fn(async () => null), mget: jest.fn(async () => [null, null]), del: jest.fn(), multi: jest.fn() };
   const audit = { log: jest.fn(async () => undefined) };
   const service = new AuthService(prisma as never, users as never, passwords as never, sessions as never, audit as never, redis as never);
   return { service, created, sessions };

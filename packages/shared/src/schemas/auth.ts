@@ -34,6 +34,8 @@ const registerFields = {
   level: z.enum(['OL', 'AL']).optional(),
   /** Optional label shown in "Signed-in devices", e.g. "Pixel 7" (sent by the mobile app). */
   deviceName: z.string().trim().max(100).optional(),
+  /** Ticked "I agree to the terms and privacy policy". Required on the web form; older apps don't send it. */
+  acceptTerms: z.boolean().optional(),
 };
 
 function checkRegister(v: { role: string; grade?: string; level?: string; stream?: string }, ctx: z.RefinementCtx) {
@@ -53,6 +55,9 @@ export const registerFormSchema = z
   .object({ ...registerFields, phone: sriLankaPhoneSchema, gender: genderSchema })
   .superRefine((v, ctx) => {
     checkRegister(v, ctx);
+    if (v.acceptTerms !== true) {
+      ctx.addIssue({ code: 'custom', path: ['acceptTerms'], message: 'Tick the box to agree to the terms and privacy policy' });
+    }
     if (v.role === 'STUDENT' && !v.grade) ctx.addIssue({ code: 'custom', path: ['grade'], message: 'Choose your grade' });
     if (v.role === 'STUDENT' && !v.medium) ctx.addIssue({ code: 'custom', path: ['medium'], message: 'Choose your medium' });
   });
@@ -87,6 +92,8 @@ export const adminCreateUserSchema = z.object({
 export const adminListUsersSchema = z.object({
   role: z.enum(ROLES).optional(),
   search: z.string().trim().max(100).optional(),
+  /** active = switched on; pending = self-registered teacher waiting for approval; disabled = switched off. */
+  status: z.enum(['active', 'pending', 'disabled']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

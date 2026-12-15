@@ -47,7 +47,18 @@ export class AdminService {
     if (query.role && !visibleRoles.includes(query.role)) {
       throw new ForbiddenException({ code: 'ROLE_NOT_ALLOWED', message: 'You cannot view these accounts' });
     }
+    // Same rule as isPendingTeacher (@lms/shared).
+    const pending: Prisma.UserWhereInput = { role: 'TEACHER', isActive: false, lastLoginAt: null, createdById: null };
+    const status: Prisma.UserWhereInput =
+      query.status === 'active'
+        ? { isActive: true }
+        : query.status === 'pending'
+          ? pending
+          : query.status === 'disabled'
+            ? { isActive: false, NOT: pending }
+            : {};
     const where: Prisma.UserWhereInput = {
+      ...status,
       role: query.role ? query.role : { in: [...visibleRoles] },
       ...(query.search
         ? {

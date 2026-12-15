@@ -38,13 +38,27 @@ const rowInclude = {
 } satisfies Prisma.PaymentInclude;
 type Row = Prisma.PaymentGetPayload<{ include: typeof rowInclude }>;
 
+const slipAlreadyUsed = () =>
+  new ConflictException({
+    code: 'SLIP_ALREADY_USED',
+    message: 'This slip is already used for a payment that is waiting for review or approved.',
+    fieldErrors: { slip: ['This slip is already used for another payment'] },
+  });
+
+/** A date the student picked (YYYY-MM-DD) as midnight in Sri Lanka, whatever the server's time zone. */
+export function colomboDate(day: string): Date {
+  return new Date(`${day}T00:00:00+05:30`);
+}
+
 const paymentNotFound = () => new NotFoundException({ code: 'PAYMENT_NOT_FOUND', message: 'Payment not found' });
 
 /**
  * Manual (bank deposit / transfer) payments:
  * 1. Student uploads a slip → PENDING_REVIEW. slip-inspector.ts checks the real type, size, image
  *    dimensions and PDF contents (no scripts / attachments / encryption). Max SLIP_DAILY_LIMIT a day.
- *    One pending slip per course; the same file can't be submitted twice (SHA-256).
+ *    One pending slip per unit (or per subject for "buy all"). The same file (SHA-256) can't back two
+ *    live payments, but can be sent again after a rejection. The checks and the insert run under
+ *    advisory locks, so two uploads at the same moment can't both pass.
  * 2. Admin approves → SUCCESS + enrollment in one transaction, or rejects with a reason.
  * A slip pays for one unit (unitId) or for every unit the student doesn't have yet ("buy all", with
  * the course discount). The amount owed is always worked out here; the slip amount is what the student typed.
@@ -76,12 +90,23 @@ export class ManualPaymentService {
       );
     }
 
-    const { course, unit, amountCents } = await this.priceFor(actor, input);
+    // Cheap checks first, so a doomed upload never reaches storage.
+    await this.priceFor(actor, input);
     const sha = createHash('sha256').update(file.buffer).digest('hex');
     const key = `slips/${actor.id}/${randomBytes(16).toString('hex')}.${type.ext}`;
     await this.storage.put(key, file.buffer);
     try {
-      const payment = await this.prisma.payment.create({
+      const payment = await this.prisma.$transaction(async (tx) => {
+        // Same order every time (student+subject, then file), so two uploads can't deadlock.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`slip:${actor.id}:${input.courseId}`}))`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`slip-file:${sha}`}))`;
+        const { course, unit, amountCents } = await this.priceFor(actor, input, tx);
+        const reused = await tx.payment.findFirst({
+          where: { slipSha256: sha, status: { in: ['PENDING_REVIEW', 'SUCCESS'] } },
+          select: { id: true },
+        });
+        if (reused) throw slipAlreadyUsed();
+        return tx.payment.create({
         data: {
           studentId: actor.id,
           courseId: course.id,
@@ -95,42 +120,37 @@ export class ManualPaymentService {
           slipSha256: sha,
           slipAmountCents: input.amount,
           slipReference: input.reference,
-          paidAt: new Date(`${input.paidAt}T00:00:00`),
+          paidAt: colomboDate(input.paidAt),
         },
         include: rowInclude,
+        });
       });
       await this.audit.log({
         action: 'payment.slip_submitted',
         actorId: actor.id,
         targetType: 'Payment',
         targetId: payment.id,
-        metadata: { courseId: course.id, unitId: unit?.id ?? null, amountCents, slipAmountCents: input.amount },
+        metadata: { courseId: payment.courseId, unitId: payment.unitId, amountCents: payment.amountCents, slipAmountCents: input.amount },
         ip,
       });
       return toStudent(payment);
     } catch (err) {
       await this.storage.remove(key);
-      if (isUniqueViolation(err)) {
-        throw new ConflictException({
-          code: 'SLIP_ALREADY_USED',
-          message: 'This slip has already been submitted.',
-          fieldErrors: { slip: ['This slip has already been submitted'] },
-        });
-      }
+      if (isUniqueViolation(err)) throw slipAlreadyUsed();
       throw err;
     }
   }
 
   /** What this slip is for and what it costs, after checking the student can buy it now. */
-  private async priceFor(actor: RequestUser, input: SlipUploadInput) {
-    const course = await this.prisma.course.findFirst({
+  private async priceFor(actor: RequestUser, input: SlipUploadInput, db: Prisma.TransactionClient = this.prisma) {
+    const course = await db.course.findFirst({
       where: { id: input.courseId, isPublished: true },
       include: { units: { select: { id: true, title: true, priceCents: true } } },
     });
     if (!course) throw new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Subject not found' });
     this.enrollments.assertCanBuy(await this.enrollments.isEnrolled(actor.id, course.id));
     const bought = await this.enrollments.ownedUnitIds(actor.id, course.id);
-    const pending = await this.prisma.payment.findMany({
+    const pending = await db.payment.findMany({
       where: { studentId: actor.id, courseId: course.id, status: 'PENDING_REVIEW' },
       select: { unitId: true },
     });

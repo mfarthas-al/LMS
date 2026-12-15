@@ -40,6 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // keep retrying instead of bouncing the user to the sign-in page.
   const [offline, setOffline] = useState(false);
   useEffect(() => {
+    // middleware.ts sets this when a session cookie exists. Without it there's no session to check,
+    // so skip the two 401s (/auth/me, then /auth/refresh) a signed-out visitor would get.
+    if (!/(?:^|;\s*)signed_in=1(?:;|$)/.test(document.cookie)) {
+      setUser(null);
+      return;
+    }
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const attempt = (delay: number) => {

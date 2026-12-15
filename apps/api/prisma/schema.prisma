@@ -66,6 +66,8 @@ model User {
   medium             String?
   /// MALE / FEMALE.
   gender             String?
+  /// When the user ticked "I agree to the terms and privacy policy" at sign-up (null: older sign-ups and apps).
+  termsAcceptedAt    DateTime?
   /// Postal address (profile), used to post printed handouts.
   addressLine1       String?
   addressLine2       String?
@@ -251,7 +253,8 @@ model Payment {
   slipMimeType        String?
   slipSizeBytes       Int?
   /// SHA-256 of the slip file: the same slip can't be submitted twice.
-  slipSha256          String?       @unique
+  /// Same file can't be used for two live payments (pending or approved); checked in ManualPaymentService.
+  slipSha256          String?
   /// What the student says they paid and their bank reference, for the admin to compare.
   slipAmountCents     Int?
   slipReference       String?
@@ -277,6 +280,7 @@ model Payment {
   @@index([status])
   @@index([unitId])
   @@index([teacherId, status])
+  @@index([slipSha256])
 }
 
 /// Append-only. Never updated or deleted by the application.

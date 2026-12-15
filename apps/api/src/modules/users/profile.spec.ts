@@ -79,8 +79,12 @@ describe('sign-up and profile rules', () => {
 
   it('the sign-up form needs phone, gender, grade and medium; A/L needs a stream', () => {
     expect(registerFormSchema.safeParse(base).success).toBe(false);
-    const full = { ...base, phone: '0771234567', gender: 'FEMALE', grade: '9', medium: 'TAMIL' };
+    const full = { ...base, phone: '0771234567', gender: 'FEMALE', grade: '9', medium: 'TAMIL', acceptTerms: true };
     expect(registerFormSchema.safeParse(full).success).toBe(true);
+    // The web form needs the terms and privacy tick box; the API alone doesn't (older apps).
+    expect(registerFormSchema.safeParse({ ...full, acceptTerms: false }).success).toBe(false);
+    expect(registerFormSchema.safeParse({ ...full, acceptTerms: undefined }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, level: 'OL', acceptTerms: undefined }).success).toBe(true);
     expect(registerFormSchema.safeParse({ ...full, grade: 'AL' }).success).toBe(false);
     expect(registerFormSchema.safeParse({ ...full, grade: 'AL', stream: 'ARTS' }).success).toBe(true);
     expect(registerFormSchema.safeParse({ ...full, stream: 'ARTS' }).success).toBe(false);
@@ -91,7 +95,7 @@ describe('sign-up and profile rules', () => {
   });
 
   it('teachers only give phone and gender', () => {
-    const teacher = { ...base, role: 'TEACHER' as const, phone: '0771234567', gender: 'MALE' };
+    const teacher = { ...base, role: 'TEACHER' as const, phone: '0771234567', gender: 'MALE', acceptTerms: true };
     expect(registerFormSchema.safeParse(teacher).success).toBe(true);
   });
 

@@ -18,6 +18,11 @@ const ROLE_OPTIONS: { value: SelfRegisterRole; title: string; text: string; icon
   { value: 'TEACHER', title: 'Teacher', text: 'Publish subjects (after approval)', icon: Presentation },
 ];
 
+/** Where to go after sign-up, e.g. back to the subject a visitor was looking at (checked by nextStepFor). */
+function wantedNext(): string | null {
+  return new URLSearchParams(window.location.search).get('next');
+}
+
 export default function Page() {
   const router = useRouter();
   const { user, setUser } = useAuth();
@@ -33,18 +38,21 @@ export default function Page() {
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
 
-  // Already signed in when opening the page â†’ skip the form. (While submitting, onSubmit navigates.)
+  // Already signed in when opening the page: skip the form. (While submitting, onSubmit navigates.)
   useEffect(() => {
-    if (user && !loading) router.replace(nextStepFor(user));
+    if (user && !loading) router.replace(nextStepFor(user, wantedNext()));
   }, [user, loading, router]);
 
   const isStudent = role === 'STUDENT';
-  const input = { name, email, password, role, ...detailsPayload(details, isStudent) };
+  const input = { name, email, password, role, acceptTerms, ...detailsPayload(details, isStudent) };
   // Errors show after the first try, then update as the user types and disappear once a field is right.
-  const { errors, checkNow, setServerErrors } = useLiveErrors({ name, email, password, role, ...details }, () => ({
+  const { errors, checkNow, setServerErrors } = useLiveErrors({ name, email, password, role, acceptTerms, ...details }, () => ({
     ...missingDetails(details, isStudent),
     ...validate(registerFormSchema, input).errors,
+    // The schema only checks this once the other fields are valid; show it with the rest.
+    ...(acceptTerms ? {} : { acceptTerms: 'Tick the box to agree to the terms and privacy policy' }),
   }));
 
   async function onSubmit(e: FormEvent) {
@@ -61,7 +69,7 @@ export default function Page() {
         return;
       }
       setUser(res.user);
-      router.replace(nextStepFor(res.user));
+      router.replace(nextStepFor(res.user, wantedNext()));
     } catch (err) {
       const { message, fields } = apiErrors(err);
       setFormError(message);
@@ -153,6 +161,34 @@ export default function Page() {
           required
         />
         <DetailsFields value={details} onChange={setDetails} errors={errors} student={role === 'STUDENT'} />
+        <div>
+          <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-700">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              aria-invalid={!!errors.acceptTerms}
+              aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-brand-600"
+            />
+            <span>
+              I agree to the{' '}
+              <Link href="/terms" target="_blank" className="font-medium text-brand-600 underline underline-offset-2">
+                terms of use
+              </Link>{' '}
+              and{' '}
+              <Link href="/privacy" target="_blank" className="font-medium text-brand-600 underline underline-offset-2">
+                privacy policy
+              </Link>
+              . If I’m under 18, my parent or guardian agrees too.
+            </span>
+          </label>
+          {errors.acceptTerms && (
+            <p id="accept-terms-error" className="mt-1.5 text-sm text-red-600">
+              {errors.acceptTerms}
+            </p>
+          )}
+        </div>
         <Button type="submit" variant="accent" size="lg" loading={loading} className="w-full">
           Create account
         </Button>

@@ -12,7 +12,7 @@ import { TeacherService } from './teacher.service';
  *   GET /teacher/overview   { students, enrollments }
  */
 @Controller('teacher')
-@Roles('TEACHER', 'ADMIN')
+@Roles('TEACHER', 'ADMIN', 'SUPER_ADMIN')
 export class TeacherController {
   constructor(private readonly teacher: TeacherService) {}
 

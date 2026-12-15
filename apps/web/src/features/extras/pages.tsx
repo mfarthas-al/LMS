@@ -222,7 +222,7 @@ export function InvitePage() {
 /* ───────────── Help center ───────────── */
 
 const FAQ_STUDENT = [
-  { q: 'How do I buy a subject?', a: 'Open the subject, choose “Buy” on a unit (or “Buy all units” for the discount), deposit or transfer the fee to the account shown, then upload a photo of your slip. An admin checks it and unlocks the subject, usually within a day.' },
+  { q: 'How do I buy a subject?', a: 'Open the subject, choose “Buy” on a unit (or “Buy all units” to pay once; some subjects take a discount off for this), deposit or transfer the fee to the account shown, then upload a photo of your slip. An admin checks it and unlocks the subject, usually within a day.' },
   { q: 'My slip was rejected. What now?', a: 'The reason is shown on your Payments page. Fix the issue (for example the amount or a clearer photo) and upload a new slip from the subject page.' },
   { q: 'Can I download the videos?', a: 'No. Lessons are streamed inside the app only. You can watch them as many times as you like while you have access.' },
   { q: 'Why was I signed out on another device?', a: 'Student accounts can be used on a limited number of devices, and only one can play a video at a time. Signing in on a new device signs out the least recently used one.' },

@@ -9,6 +9,57 @@ changed or deployed.
 
 ---
 
+## 2026-12-15 — Public subject pages, privacy policy and terms (NAV-3, OTH-1)
+
+- **Public subject pages:** `/courses` (search, grade/stream filter, pages) and `/courses/[id]`
+  (outline, free previews, unit prices, buy-all price) work without signing in. Server-rendered,
+  with per-subject titles for search engines and link previews. Buttons lead to sign-up or sign-in
+  and back to the student's own subject page; signed-in students are sent there straight away.
+  API: `GET /public/courses` and `GET /public/courses/:id` reuse the catalogue with a guest viewer
+  (no personal data, never video IDs). Every home page subject link now opens these pages.
+- **Privacy policy (`/privacy`) and terms of use (`/terms`)**, linked in the footer and on sign-up.
+  Written from what the code actually stores and who can see it. Contact line is generic until a
+  contact email or WhatsApp number is chosen (`LEGAL_CONTACT` in features/public/Legal.tsx). Needs a
+  check by the owner or a lawyer.
+- **Consent at sign-up:** a required "I agree to the terms and privacy policy" tick box (parent or
+  guardian for under-18s). Stored as `User.termsAcceptedAt` (migration
+  `20261215120000_terms_consent`). The API accepts sign-ups without it for older mobile apps.
+- Sign-up now honours `?next=` like sign-in; the save heart on subject cards is hidden for visitors.
+
+## 2026-12-15 — Fixes from the audit (part 2, logged-in testing)
+
+Local only, not released yet.
+
+- **Rejected slips can be sent again (CR-1):** the same slip file is refused only while another
+  payment using it is pending or approved. Migration `20261215100000_slip_reupload` swaps the
+  unique index for a plain one.
+- **Two slips at once (CR-2):** the duplicate checks and the save run in one transaction under
+  advisory locks (per student + subject, then per file).
+- **Slip date (CR-5):** the date paid is stored as midnight in Sri Lanka, not the server's time zone.
+- **Lockout (CR-4):** 5 wrong passwords lock that account only from that IP address, so a stranger
+  can't lock a student out; a backstop of 50 failures from all addresses still locks the account.
+- **Super admin (CR-3)** can open the teacher students and overview pages, like admins.
+- **Checkout:** with no bank details the upload form is replaced by a clear message (LI-1); typing
+  less than the price shows a warning before sending (LI-4).
+- **Browse subjects:** when "For my grade" finds nothing, a button shows the matches in other
+  grades and mediums (LI-2). Help centre no longer promises a buy-all discount (LI-5).
+- **Admin overview** counts active teachers only and links to "N waiting for approval"; Users has a
+  "Teachers waiting for approval" filter (LI-6).
+- Show-password button on every password box (UI-8); the hero's coral accents are hidden on phones
+  (UI-4); signed-out pages no longer call /auth/me and /auth/refresh (UI-10): middleware keeps a
+  readable `signed_in` hint cookie in step with the session cookies.
+- Tests: login-lockout.spec.ts (lockout and slip date).
+
+## 2026-12-15 — Local test accounts for the audit (part 2)
+
+- `pnpm prisma:seed:audit` (apps/api) creates or resets six local-only accounts: two students,
+  two teachers (each with one draft subject, so one can try editing the other's), an admin and a
+  super admin. Every run sets new random passwords and writes them to
+  `apps/api/prisma/audit-accounts.local.txt`, which git ignores. Refuses to run in production.
+- Local sign-in needs Redis: start Docker Desktop, then
+  `docker compose -f infra/docker/docker-compose.yml up -d redis` (the full `pnpm infra:up`
+  currently fails pulling the `minio/mc` image).
+
 ## 2026-12-13 — Fixes from the website audit (part 1, public pages)
 
 Local only, not released yet.

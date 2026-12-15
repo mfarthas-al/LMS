@@ -25,6 +25,7 @@ apps/mobile/ios/
 .env.*
 !.env.example
 *.pem
+*.local.txt
 google-services.json
 
 # local uploads (dev storage)

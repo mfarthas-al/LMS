@@ -19,8 +19,14 @@ import { UsersService } from '../users/users.service';
 import { PasswordService } from './password.service';
 import { SessionService, type ClientMeta, type IssuedTokens } from './session.service';
 
-/** Wrong passwords allowed per account before sign-in is locked for LOGIN_LOCKOUT_SECONDS. */
+/**
+ * Wrong passwords allowed per account from one IP address before that address is locked out of the
+ * account for LOGIN_LOCKOUT_SECONDS. Keyed on email + IP, so a stranger can't lock a student out of
+ * their own account from elsewhere.
+ */
 const MAX_LOGIN_FAILURES = 5;
+/** Backstop across all addresses, against guessing one account from many IPs. */
+const MAX_ACCOUNT_FAILURES = 50;
 const LOGIN_LOCKOUT_SECONDS = 15 * 60;
 
 /**
@@ -64,6 +70,7 @@ export class AuthService {
           passwordChangedAt: new Date(),
           isActive: !needsApproval,
           lastLoginAt: needsApproval ? null : new Date(),
+          termsAcceptedAt: input.acceptTerms ? new Date() : null,
         },
       });
     } catch (err) {
@@ -99,10 +106,12 @@ export class AuthService {
   async login(input: LoginInput, meta: ClientMeta): Promise<{ user: User; tokens: IssuedTokens }> {
     // Per-account lockout (the per-IP limit is kept loose because schools and mobile
     // networks put many students behind one IP address).
-    const failKey = `login:fail:${input.email}`;
-    const failures = Number((await this.redis.get(failKey)) ?? 0);
-    if (failures >= MAX_LOGIN_FAILURES) {
-      const retryAfter = Math.max(await this.redis.ttl(failKey), 1);
+    const failKey = `login:fail:${input.email}:${meta.ip ?? 'unknown'}`;
+    const accountKey = `login:fail:${input.email}`;
+    const [failures = 0, accountFailures = 0] = (await this.redis.mget(failKey, accountKey)).map((v) => Number(v ?? 0));
+    const lockedKey = failures >= MAX_LOGIN_FAILURES ? failKey : accountFailures >= MAX_ACCOUNT_FAILURES ? accountKey : null;
+    if (lockedKey) {
+      const retryAfter = Math.max(await this.redis.ttl(lockedKey), 1);
       throw new HttpException(
         {
           code: 'TOO_MANY_ATTEMPTS',
@@ -116,7 +125,13 @@ export class AuthService {
     const user = await this.users.findByEmail(input.email);
     const ok = await this.passwords.verify(user?.passwordHash, input.password);
     if (!user || !ok) {
-      await this.redis.multi().incr(failKey).expire(failKey, LOGIN_LOCKOUT_SECONDS).exec();
+      await this.redis
+        .multi()
+        .incr(failKey)
+        .expire(failKey, LOGIN_LOCKOUT_SECONDS)
+        .incr(accountKey)
+        .expire(accountKey, LOGIN_LOCKOUT_SECONDS)
+        .exec();
       await this.audit.log({
         action: 'auth.login_failed',
         actorId: user?.id ?? null,

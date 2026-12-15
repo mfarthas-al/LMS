@@ -46,6 +46,11 @@ export function UsersManager() {
   const manageable = user ? CREATABLE_ROLES[user.role] : [];
 
   const [filterRole, setFilterRole] = useState<Role | ''>('');
+  // The overview's "waiting for approval" link opens /admin/users?status=pending.
+  const [waitingOnly, setWaitingOnly] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('status') === 'pending') setWaitingOnly(true);
+  }, []);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -57,14 +62,15 @@ export function UsersManager() {
     setListError('');
     authApi.admin
       .listUsers({
-        role: filterRole || undefined,
+        role: waitingOnly ? 'TEACHER' : filterRole || undefined,
+        status: waitingOnly ? 'pending' : undefined,
         search: query || undefined,
         page,
         pageSize: PAGE_SIZE,
       })
       .then(setData)
       .catch((err) => setListError(apiErrors(err).message));
-  }, [filterRole, query, page]);
+  }, [filterRole, waitingOnly, query, page]);
   useEffect(load, [load]);
 
   // Debounce the search box.
@@ -113,6 +119,20 @@ export function UsersManager() {
             }}
             options={[{ value: '' as Role | '', label: 'All' }, ...manageable.map((r) => ({ value: r as Role | '', label: ROLE_LABEL[r] }))]}
           />
+          <button
+            type="button"
+            aria-pressed={waitingOnly}
+            onClick={() => {
+              setWaitingOnly((w) => !w);
+              setPage(1);
+            }}
+            className={cn(
+              'rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition',
+              waitingOnly ? 'bg-amber-100 text-amber-900 ring-amber-300' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300',
+            )}
+          >
+            Teachers waiting for approval
+          </button>
           <SearchInput label="Search accounts" value={search} onChange={setSearch} placeholder="Name or email" />
         </Toolbar>
 

@@ -75,7 +75,7 @@ export function CatalogCard({ course, href }: { course: CatalogCourse; href: str
         <div className="absolute left-3 top-3">
           <ViewerBadge course={course} />
         </div>
-        <SaveButton saved={saved.isSaved(course.id)} onToggle={() => saved.toggle(course.id)} className="absolute right-3 top-3" />
+        {user && <SaveButton saved={saved.isSaved(course.id)} onToggle={() => saved.toggle(course.id)} className="absolute right-3 top-3" />}
       </div>
 
       <div className="flex flex-1 flex-col p-6">

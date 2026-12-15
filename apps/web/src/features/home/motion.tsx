@@ -100,12 +100,13 @@ export function FloatingShapes({ variant }: { variant: 'hero' | 'cta' | 'page' }
       </div>
     );
   }
+  // Hero: the small coral accents sit over the text on phones, so they only show from sm up.
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
       <span className="absolute -right-16 -top-16 h-56 w-56 rounded-full border-[20px] border-[color:color-mix(in_srgb,var(--ocean)_7%,transparent)] motion-safe:animate-drift-slow" />
       <span className="absolute -bottom-10 right-24 h-24 w-48 rounded-t-full bg-[var(--sky)] motion-safe:animate-drift" />
-      <span className="absolute right-10 top-1/2 h-4 w-12 rotate-[-25deg] rounded-full bg-[color:color-mix(in_srgb,var(--coral)_80%,transparent)] motion-safe:animate-drift" />
-      <span className="absolute right-40 top-10 h-6 w-6 rounded-full border-[5px] border-[color:color-mix(in_srgb,var(--coral)_70%,transparent)] motion-safe:animate-drift-slow" />
+      <span className="absolute hidden sm:block right-10 top-1/2 h-4 w-12 rotate-[-25deg] rounded-full bg-[color:color-mix(in_srgb,var(--coral)_80%,transparent)] motion-safe:animate-drift" />
+      <span className="absolute hidden sm:block right-40 top-10 h-6 w-6 rounded-full border-[5px] border-[color:color-mix(in_srgb,var(--coral)_70%,transparent)] motion-safe:animate-drift-slow" />
       <Plus className="absolute bottom-24 right-8 h-6 w-6 text-[color:color-mix(in_srgb,var(--ocean)_20%,transparent)] motion-safe:animate-spin-slow" />
     </div>
   );

@@ -8,6 +8,8 @@
 import {
   AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
   ChevronLeft,
   ChevronRight,
   Info,
@@ -23,7 +25,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /* ───────────────────────── Buttons ───────────────────────── */
@@ -271,6 +273,9 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
 
 export function Field({ label, error, hint, className, icon: Icon, ...props }: FieldProps) {
   const id = useId();
+  // Password boxes get an eye button, so students on phones can check what they typed.
+  const isPassword = props.type === 'password';
+  const [shown, setShown] = useState(false);
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -290,10 +295,23 @@ export function Field({ label, error, hint, className, icon: Icon, ...props }: F
             inputBase,
             'h-11',
             Icon && 'pl-9',
+            isPassword && 'pr-11',
             error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10' : 'border-slate-200',
           )}
           {...props}
+          type={isPassword && shown ? 'text' : props.type}
         />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShown((v) => !v)}
+            aria-label={shown ? 'Hide password' : 'Show password'}
+            aria-pressed={shown}
+            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          >
+            {shown ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+          </button>
+        )}
       </div>
       <FieldMessage id={id} error={error} hint={hint} />
     </div>

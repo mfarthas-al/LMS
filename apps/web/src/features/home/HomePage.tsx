@@ -59,10 +59,11 @@ const display = 'font-sans !font-bold tracking-[-0.035em]';
 const container = 'mx-auto w-full max-w-6xl px-4 sm:px-6';
 
 const NAV = [
-  { href: '#free-classes', label: 'Free classes' },
-  { href: '#streams', label: 'Streams' },
-  { href: '#teachers', label: 'Teachers' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '/courses', label: 'Subjects' },
+  { href: '/#free-classes', label: 'Free classes' },
+  { href: '/#streams', label: 'Streams' },
+  { href: '/#teachers', label: 'Teachers' },
+  { href: '/#faq', label: 'FAQ' },
 ];
 
 /** Soft card colours, picked per subject so the same subject always looks the same. */
@@ -92,7 +93,7 @@ function subjectWord(c: HomeCourse): string {
   return first.length > 9 ? first.slice(0, 9) : first;
 }
 
-const courseHref = (id: string) => `/student/courses/${id}`;
+const courseHref = (id: string) => `/courses/${id}`;
 
 export function HomePage({ initial }: { initial: HomeData | null }) {
   const { user } = useAuth();
@@ -126,6 +127,22 @@ export function HomePage({ initial }: { initial: HomeData | null }) {
         <Faq />
         {!user && <FinalCta />}
       </main>
+      <Footer />
+    </div>
+  );
+}
+
+/**
+ * The home page's header, background and footer around another public page (subjects, privacy,
+ * terms), so visitors stay in the same site.
+ */
+export function MarketingShell({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return (
+    <div style={PALETTE} className={cn('relative min-h-screen overflow-x-clip text-[var(--ocean)]', PAPER)}>
+      <FloatingShapes variant="page" />
+      <TopNav signedIn={!!user} dashboardHref={user ? nextStepFor(user) : '/login'} dashboardLabel={user ? homeLabel(user.role) : ''} />
+      <main className={cn(container, 'relative z-10 pb-16 pt-10 sm:pt-14')}>{children}</main>
       <Footer />
     </div>
   );
@@ -231,7 +248,7 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
         seen.add(label);
         // Search the subject within its level, e.g. ICT in O/L.
         const params = new URLSearchParams({ q: c.subject, ...(c.level ? { level: c.level } : {}) });
-        out.push({ label, href: `/student/courses?${params}` });
+        out.push({ label, href: `/courses?${params}` });
       }
       if (out.length === 3) break;
     }
@@ -249,7 +266,7 @@ function Hero({ courses, free }: { courses: HomeCourse[]; free: HomeCourse[] }) 
   function submit(e: FormEvent) {
     e.preventDefault();
     const t = q.trim();
-    router.push(t ? `/student/courses?q=${encodeURIComponent(t)}` : '/student/courses');
+    router.push(t ? `/courses?q=${encodeURIComponent(t)}` : '/courses');
   }
 
   const freeTeachers = [...new Map(free.map((c) => [c.teacher.id, c.teacher])).values()].slice(0, 4);
@@ -501,7 +518,7 @@ function FreeClasses({ free }: { free: HomeCourse[] }) {
         {shown.length === 0 && (
           <p className="mt-8 rounded-[1.75rem] bg-white px-6 py-8 text-center text-slate-600 ring-1 ring-black/[0.05]">
             No free {level === 'ALL' ? '' : `${LEVEL_LABEL[level]} `}classes yet.{' '}
-            <Link href={level === 'ALL' ? '/student/courses' : `/student/courses?level=${level}`} className="font-semibold text-[var(--ocean)] underline underline-offset-4">
+            <Link href={level === 'ALL' ? '/courses' : `/courses?level=${level}`} className="font-semibold text-[var(--ocean)] underline underline-offset-4">
               Browse {level === 'ALL' ? '' : `${LEVEL_LABEL[level]} `}subjects
             </Link>
           </p>
@@ -614,7 +631,7 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
               {subjects.length > 0 && ` · ${subjects.join(', ')}`}
             </p>
           </div>
-          <Link href={tab.key === 'OL' ? '/student/courses?level=OL' : `/student/courses?level=AL&stream=${tab.key}`} className="relative mt-10 inline-flex w-fit items-center gap-2.5 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-sm font-semibold text-[var(--ocean)] transition hover:bg-[var(--sky)]">
+          <Link href={tab.key === 'OL' ? '/courses?level=OL' : `/courses?level=AL&stream=${tab.key}`} className="relative mt-10 inline-flex w-fit items-center gap-2.5 rounded-full bg-white py-1.5 pl-5 pr-1.5 text-sm font-semibold text-[var(--ocean)] transition hover:bg-[var(--sky)]">
             Browse {tab.label}
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--coral)] text-white">
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -658,7 +675,7 @@ function Teachers({ teachers }: { teachers: HomeTeacher[] }) {
           <li key={t.id}>
             <Reveal delay={Math.min(i, 5) * 80}>
             <Link
-              href={`/student/courses?q=${encodeURIComponent(t.name)}`}
+              href={`/courses?q=${encodeURIComponent(t.name)}`}
               className="group flex items-center gap-4 border-b border-black/[0.08] py-6 transition hover:bg-white/60 sm:gap-6 sm:px-2"
             >
               <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold ring-1 ring-black/[0.06] sm:flex">{initials(t.name)}</span>
@@ -846,7 +863,7 @@ function FinalCta() {
             <Link href="/register" className="rounded-full bg-[var(--coral)] px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_var(--coral)] transition hover:brightness-105">
               Create a free account
             </Link>
-            <Link href="/student/courses" className="px-2 py-3 text-sm font-semibold text-white underline decoration-white/40 decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
+            <Link href="/courses" className="px-2 py-3 text-sm font-semibold text-white underline decoration-white/40 decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
               Browse subjects
             </Link>
           </div>
@@ -861,9 +878,10 @@ function Footer() {
     {
       title: 'Learn',
       links: [
-        { href: '#free-classes', label: 'Free classes' },
-        { href: '#streams', label: 'Subjects by stream' },
-        { href: '#teachers', label: 'Teachers' },
+        { href: '/courses', label: 'All subjects' },
+        { href: '/#free-classes', label: 'Free classes' },
+        { href: '/#streams', label: 'Subjects by stream' },
+        { href: '/#teachers', label: 'Teachers' },
       ],
     },
     {
@@ -872,13 +890,20 @@ function Footer() {
         { href: '/login', label: 'Sign in' },
         { href: '/register', label: 'Create account' },
         { href: '/register?role=teacher', label: 'Teach with us' },
-        { href: '#faq', label: 'Help and FAQ' },
+        { href: '/#faq', label: 'Help and FAQ' },
+      ],
+    },
+    {
+      title: 'Legal',
+      links: [
+        { href: '/privacy', label: 'Privacy policy' },
+        { href: '/terms', label: 'Terms of use' },
       ],
     },
   ];
   return (
     <footer className="mt-10 overflow-hidden rounded-t-[2rem] bg-[var(--ocean)] text-white">
-      <div className={cn(container, 'grid gap-10 pt-14 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr]')}>
+      <div className={cn(container, 'grid grid-cols-1 gap-10 pt-14 sm:grid-cols-3 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr_1fr]')}>
         <div>
           <span className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--coral)]">

@@ -5,7 +5,7 @@ import { Search, SearchX, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Dropdown } from '@/components/Dropdown';
-import { Alert, CardGridSkeleton, EmptyState, PageHeader, Pagination, Segmented } from '@/components/ui';
+import { Alert, buttonClass, CardGridSkeleton, EmptyState, PageHeader, Pagination, Segmented } from '@/components/ui';
 import { CatalogCard } from '@/features/courses/components/CatalogCard';
 import { enrollApi } from '@/lib/api';
 import { apiErrors } from '@/lib/forms';
@@ -91,6 +91,22 @@ function Browse() {
       cancelled = true;
     };
   }, [query, page, scope, levelKey, sort]);
+
+  // "For my grade" also matches the student's medium. When it finds nothing, count the matches in
+  // every grade and medium, so the student can switch instead of hitting a dead end.
+  const [elsewhere, setElsewhere] = useState(0);
+  useEffect(() => {
+    setElsewhere(0);
+    if (scope !== 'mine' || !data || data.total > 0) return;
+    let cancelled = false;
+    enrollApi
+      .catalog({ search: query || undefined, forMe: false, ...splitLevel(levelKey), sort, page: 1, pageSize: 1 })
+      .then((d) => !cancelled && setElsewhere(d.total))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [data, scope, query, levelKey, sort]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
@@ -189,6 +205,20 @@ function Browse() {
                 : scope === 'mine'
                   ? 'Subjects for your grade and medium will appear here. Switch to “All subjects” to see everything, or check your grade in your profile.'
                   : 'New subjects will appear here once teachers publish them.'
+            }
+            action={
+              elsewhere > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScope('all');
+                    setPage(1);
+                  }}
+                  className={buttonClass('primary', 'md')}
+                >
+                  Show {elsewhere} {elsewhere === 1 ? 'match' : 'matches'} in other grades and mediums
+                </button>
+              )
             }
           />
         )}

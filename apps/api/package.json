@@ -15,6 +15,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "dotenv -e ../../.env -- ts-node prisma/seed.ts",
     "prisma:seed:demo": "dotenv -e ../../.env -- ts-node prisma/seed-demo.ts",
+    "prisma:seed:audit": "dotenv -e ../../.env -- ts-node prisma/seed-audit.ts",
     "prisma:studio": "dotenv -e ../../.env -- prisma studio"
   },
   "dependencies": {
