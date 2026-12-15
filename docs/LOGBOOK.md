@@ -9,6 +9,12 @@ changed or deployed.
 
 ---
 
+## 2026-12-15 — "Back to home" button on the sign-in pages
+
+- After signing out you land on the sign-in page, which had no clear way back to the home page
+  (only the small LMS logo). Sign-in, sign-up and password pages now show a white
+  **← Back to home** button at the top right, on both desktop and phone.
+
 ## 2026-12-15 — "How it works" redesigned as a journey
 
 - The three steps on the home page are now a path instead of three equal white cards: a dashed

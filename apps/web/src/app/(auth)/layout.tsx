@@ -1,4 +1,4 @@
-import { GraduationCap, MonitorSmartphone, PlayCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, GraduationCap, MonitorSmartphone, PlayCircle, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -75,12 +75,19 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
       {/* Form */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="px-2 py-3 lg:hidden">
-          <Link href="/" className="inline-flex items-center gap-2">
+        <header className="flex items-center justify-between gap-4 px-2 py-3 lg:justify-end">
+          <Link href="/" className="inline-flex items-center gap-2 lg:hidden">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white">
               <GraduationCap className="h-[17px] w-[17px]" aria-hidden />
             </span>
             <span className="text-base font-bold tracking-tight text-brand-600">LMS</span>
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-medium text-brand-600 shadow-sm ring-1 ring-brand-600/10 transition hover:bg-white/80 hover:text-brand-700"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Back to home
           </Link>
         </header>
         <main className="flex flex-1 items-start justify-center pb-16 pt-4 sm:items-center sm:pt-0">
