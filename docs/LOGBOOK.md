@@ -9,6 +9,31 @@ changed or deployed.
 
 ---
 
+## 2026-12-15 — "How it works" redesigned as a journey
+
+- The three steps on the home page are now a path instead of three equal white cards: a dashed
+  line joins three round icons (search, play, phone). Step 3 is coral as the finish line; steps 1
+  and 2 are ocean. Each has a small number badge and a "Step 1/2/3" label.
+- Shorter wording, in the style of big tutoring sites like Preply (outcome titles, one short line
+  each, no sign-up details, no O/L or A/L): "Start learning in three steps" — Find your subject,
+  Start learning, Learn anywhere.
+- A coral **Start free** button under the steps (hidden for signed-in visitors), so a reader who
+  finishes the steps has something to click.
+- On phones the line runs down beside the circles. Steps still slide in one after another.
+
+## 2026-12-15 — The last 10 home page 3D images
+
+- All 15 images from `docs/requirements/home-page-images.md` are now on the home page. The new 10
+  were trimmed, resized and saved as WebP in `apps/web/public/home/` (48–86 KB each, from about
+  1.5 MB PNGs).
+- **Stream panel:** Bio Science, Commerce, Arts, Technology and O/L each show their own picture,
+  like Physical Science already did. A stream's tab only appears once it has subjects.
+- **Feature cards:** Web and Android, Pay by bank slip, Units and lessons and News from your
+  teachers show their 3D picture instead of a line icon; it tilts slightly on hover.
+- **Final section:** a floating graduation cap above "Create a free account".
+- The pictures are decorative, so screen readers skip them. Checked on desktop and phone width
+  (no sideways scrolling).
+
 ## 2026-12-15 — Public subject pages, privacy policy and terms (NAV-3, OTH-1)
 
 - **Public subject pages:** `/courses` (search, grade/stream filter, pages) and `/courses/[id]`

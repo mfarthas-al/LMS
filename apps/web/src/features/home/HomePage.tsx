@@ -18,14 +18,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   GraduationCap,
-  Landmark,
-  Layers,
-  Megaphone,
   Play,
   Plus,
   Search,
   Smartphone,
-  Laptop,
   Menu,
   X,
 } from 'lucide-react';
@@ -122,7 +118,7 @@ export function HomePage({ initial }: { initial: HomeData | null }) {
         {free.length > 0 && <FreeClasses free={free} />}
         <Streams courses={courses} />
         {data && data.teachers.length > 0 && <Teachers teachers={data.teachers} />}
-        <HowItWorks />
+        <HowItWorks signedIn={!!user} />
         <Features />
         <Faq />
         {!user && <FinalCta />}
@@ -612,12 +608,10 @@ function Streams({ courses }: { courses: HomeCourse[] }) {
           {STREAM_ART[tab.key] && (
             <Image
               key={tab.key}
-              src={STREAM_ART[tab.key]!}
+              {...STREAM_ART[tab.key]!}
               alt=""
-              width={700}
-              height={688}
               sizes="11rem"
-              className="pointer-events-none absolute -bottom-4 -right-5 w-32 drop-shadow-[0_18px_24px_rgb(0_0_0/0.35)] motion-safe:animate-float"
+              className="pointer-events-none absolute -bottom-4 -right-5 h-auto w-32 drop-shadow-[0_18px_24px_rgb(0_0_0/0.35)] motion-safe:animate-float"
             />
           )}
           <div className="relative">
@@ -708,34 +702,84 @@ function Teachers({ teachers }: { teachers: HomeTeacher[] }) {
 /* ───────────────────────── How it works ───────────────────────── */
 
 const STEPS = [
-  { n: '1', color: 'text-[var(--ocean)]', title: 'Create your account', text: 'Sign up for free with your name and email. Tell us O/L or A/L, and your A/L stream, so we show the right subjects first.' },
-  { n: '2', color: 'text-[var(--ocean)]', title: 'Choose a class', text: 'Watch a free class straight away, or enroll in a paid subject and upload your bank slip. Your subject unlocks once we approve it.' },
-  { n: '3', color: 'text-[var(--ocean)]', title: 'Learn anywhere', text: 'Study on your laptop at home or on your Android phone on the bus. Same account, same subjects.' },
+  { icon: Search, title: 'Find your subject', text: 'Pick a subject and a teacher you like.' },
+  { icon: Play, title: 'Start learning', text: 'Watch a free class or unlock a full subject.' },
+  { icon: Smartphone, title: 'Learn anywhere', text: 'On your laptop or phone, any time.' },
 ];
 
-function HowItWorks() {
+/** The dashed path that joins the steps (faded ocean; Tailwind can't fade a colour stored in a variable). */
+const PATH = 'border-dashed border-[color-mix(in_srgb,var(--ocean)_28%,transparent)]';
+
+function HowItWorks({ signedIn }: { signedIn: boolean }) {
   return (
     <section id="how" className={cn(container, 'scroll-mt-24 py-16')}>
-      <SectionHead eyebrow="How it works" title="From sign-up to first lesson in three steps" />
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
-        {STEPS.map((s, i) => (
-          <Reveal key={s.n} delay={i * 120}>
-          <div className="h-full rounded-[1.75rem] bg-white p-7 ring-1 ring-black/[0.05] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-22px_var(--ocean)]">
-            <p className={cn(display, 'text-6xl font-semibold leading-none', s.color)}>{s.n}</p>
-            <h3 className="mt-6 text-lg font-semibold text-[var(--ocean)]">{s.title}</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{s.text}</p>
-          </div>
-          </Reveal>
-        ))}
-      </div>
+      <SectionHead eyebrow="How it works" title="Start learning in three steps" />
+      <ol className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+        {/* Phones: the path runs down beside the circles. Wider screens: across, centre to centre. */}
+        <span aria-hidden className={cn('absolute bottom-8 left-8 top-8 border-l-2 md:hidden', PATH)} />
+        <span aria-hidden className={cn('absolute left-[16.7%] right-[16.7%] top-8 hidden border-t-2 md:block', PATH)} />
+        {STEPS.map((s, i) => {
+          const last = i === STEPS.length - 1;
+          const Icon = s.icon;
+          return (
+            <li key={s.title} className="relative">
+              <Reveal delay={i * 150} className="flex gap-5 md:flex-col md:items-center md:text-center">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-white ring-8 ring-[var(--sky)] transition duration-300 hover:scale-105',
+                    last ? 'bg-[var(--coral)] shadow-[0_12px_24px_-10px_var(--coral)]' : 'bg-[var(--ocean)] shadow-[0_12px_24px_-12px_var(--ocean)]',
+                  )}
+                >
+                  <Icon className="h-7 w-7" />
+                  <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs font-bold text-[var(--ocean)] ring-1 ring-black/[0.06]">
+                    {i + 1}
+                  </span>
+                </span>
+                <div className="pt-1 md:pt-0">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[color-mix(in_srgb,var(--ocean)_60%,transparent)] md:mt-5">Step {i + 1}</p>
+                  <h3 className="mt-1 text-lg font-semibold text-[var(--ocean)]">{s.title}</h3>
+                  <p className="mx-auto mt-2 max-w-xs text-[15px] leading-relaxed text-slate-600">{s.text}</p>
+                </div>
+              </Reveal>
+            </li>
+          );
+        })}
+      </ol>
+      {!signedIn && (
+        <Reveal delay={450} className="mt-10 flex flex-col items-center gap-2 text-center">
+          <Link
+            href="/register"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--coral)] px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_var(--coral)] transition hover:brightness-105"
+          >
+            Start free <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <p className="text-sm text-slate-600">Free classes open as soon as you sign up.</p>
+        </Reveal>
+      )}
     </section>
   );
 }
 
-/** 3D art per stream tab; tabs without art just show the panel. */
-const STREAM_ART: Partial<Record<string, string>> = {
-  PHYSICAL_SCIENCE: '/home/stream-physical-science.webp',
+type Art = { src: string; width: number; height: number };
+
+/** 3D art per stream tab (files in public/home); tabs without art just show the panel. */
+const STREAM_ART: Partial<Record<string, Art>> = {
+  PHYSICAL_SCIENCE: { src: '/home/stream-physical-science.webp', width: 700, height: 688 },
+  BIO_SCIENCE: { src: '/home/stream-bio-science.webp', width: 700, height: 697 },
+  COMMERCE: { src: '/home/stream-commerce.webp', width: 700, height: 657 },
+  ARTS: { src: '/home/stream-arts.webp', width: 700, height: 602 },
+  TECHNOLOGY: { src: '/home/stream-technology.webp', width: 700, height: 694 },
+  OL: { src: '/home/stream-ol.webp', width: 700, height: 610 },
 };
+
+const FEATURE_ART = {
+  webAndroid: { src: '/home/feature-web-android.webp', width: 640, height: 426 },
+  bankSlip: { src: '/home/feature-bank-slip.webp', width: 640, height: 585 },
+  units: { src: '/home/feature-units.webp', width: 640, height: 621 },
+  news: { src: '/home/feature-news.webp', width: 640, height: 600 },
+  graduation: { src: '/home/cta-graduation.webp', width: 631, height: 640 },
+} satisfies Record<string, Art>;
 
 /* ───────────────────────── Features ───────────────────────── */
 
@@ -761,9 +805,9 @@ function Features() {
           />
         </div>
 
-        <div className="rounded-[1.75rem] bg-white p-7 ring-1 ring-black/[0.05] md:col-span-2">
-          <Megaphone className="h-6 w-6 text-[var(--coral)]" aria-hidden />
-          <h3 className="mt-5 text-lg font-semibold text-[var(--ocean)]">News from your teachers</h3>
+        <div className="group rounded-[1.75rem] bg-white p-7 ring-1 ring-black/[0.05] md:col-span-2">
+          <FeatureArt art={FEATURE_ART.news} />
+          <h3 className="mt-4 text-lg font-semibold text-[var(--ocean)]">News from your teachers</h3>
           <div aria-hidden className="mt-4 space-y-2">
             <p className="w-fit rounded-2xl rounded-tl-md bg-[var(--sky)] px-3.5 py-2 text-sm">Seminar this Saturday, 9 AM</p>
             <p className="w-fit rounded-2xl rounded-tl-md bg-[var(--sky-2)] px-3.5 py-2 text-sm">New past-paper lesson added</p>
@@ -771,13 +815,13 @@ function Features() {
           <p className="mt-4 text-sm leading-relaxed text-slate-600">Announcements from teachers and the admin team, right in your account.</p>
         </div>
 
-        <FeatureCard className="bg-white ring-1 ring-black/[0.05]" icon={<span className="flex gap-1.5"><Laptop className="h-6 w-6" /><Smartphone className="h-6 w-6" /></span>} title="Web and Android">
+        <FeatureCard className="bg-white ring-1 ring-black/[0.05]" art={FEATURE_ART.webAndroid} title="Web and Android">
           Learn on a laptop at home or on your phone on the bus. Same account, same subjects.
         </FeatureCard>
-        <FeatureCard className="bg-[var(--coral-soft)]" icon={<Landmark className="h-6 w-6 text-[var(--coral)]" />} title="Pay by bank slip">
+        <FeatureCard className="bg-[var(--coral-soft)]" art={FEATURE_ART.bankSlip} title="Pay by bank slip">
           Deposit or transfer the fee, upload your slip, and your subject unlocks as soon as it’s approved.
         </FeatureCard>
-        <FeatureCard className="bg-[var(--sky-2)]" icon={<Layers className="h-6 w-6 text-[var(--ocean)]" />} title="Units and lessons">
+        <FeatureCard className="bg-[var(--sky-2)]" art={FEATURE_ART.units} title="Units and lessons">
           Every subject is split into clear units and lessons, with free preview lessons before you buy.
         </FeatureCard>
       </Reveal>
@@ -785,11 +829,23 @@ function Features() {
   );
 }
 
-function FeatureCard({ className, icon, title, children }: { className: string; icon: ReactNode; title: string; children: ReactNode }) {
+/** A feature card's 3D picture: decorative, so screen readers skip it. */
+function FeatureArt({ art }: { art: Art }) {
   return (
-    <div className={cn('rounded-[1.75rem] p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-22px_var(--ocean)] md:col-span-2', className)}>
-      <span aria-hidden>{icon}</span>
-      <h3 className="mt-5 text-lg font-semibold text-[var(--ocean)]">{title}</h3>
+    <Image
+      {...art}
+      alt=""
+      sizes="9rem"
+      className="h-28 w-auto drop-shadow-[0_14px_18px_rgb(11_74_111/0.18)] transition duration-500 group-hover:-rotate-3 group-hover:scale-105"
+    />
+  );
+}
+
+function FeatureCard({ className, art, title, children }: { className: string; art: Art; title: string; children: ReactNode }) {
+  return (
+    <div className={cn('group rounded-[1.75rem] p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-22px_var(--ocean)] md:col-span-2', className)}>
+      <FeatureArt art={art} />
+      <h3 className="mt-4 text-lg font-semibold text-[var(--ocean)]">{title}</h3>
       <p className="mt-2 text-sm leading-relaxed text-slate-600">{children}</p>
     </div>
   );
@@ -859,6 +915,13 @@ function FinalCta() {
             <h2 className={cn(display, 'text-4xl font-medium leading-[1.08] text-white sm:text-5xl')}>Start with a free class today</h2>
             <p className="mt-3 text-white/80">Create an account in a minute and open every free class straight away.</p>
           </div>
+          <div className="flex flex-col items-start gap-5 md:items-center">
+          <Image
+            {...FEATURE_ART.graduation}
+            alt=""
+            sizes="10rem"
+            className="h-32 w-auto drop-shadow-[0_20px_26px_rgb(0_0_0/0.35)] motion-safe:animate-float sm:h-40"
+          />
           <div className="flex flex-wrap gap-3">
             <Link href="/register" className="rounded-full bg-[var(--coral)] px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_var(--coral)] transition hover:brightness-105">
               Create a free account
@@ -866,6 +929,7 @@ function FinalCta() {
             <Link href="/courses" className="px-2 py-3 text-sm font-semibold text-white underline decoration-white/40 decoration-2 underline-offset-4 transition hover:decoration-[var(--coral)]">
               Browse subjects
             </Link>
+          </div>
           </div>
         </div>
       </div>
