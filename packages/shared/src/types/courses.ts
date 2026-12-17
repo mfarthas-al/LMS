@@ -42,6 +42,7 @@ export interface ManagedLesson {
 export interface ManagedUnit {
   id: string;
   title: string;
+  /** The unit number the teacher typed (units are listed by it; gaps are allowed). */
   position: number;
   priceCents: number;
   /** A printed handout can be posted to students who bought it. */

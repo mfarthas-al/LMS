@@ -261,14 +261,20 @@ export class CoursesService {
 
   async addUnit(actor: RequestUser, courseId: string, input: UnitInput, ip?: string): Promise<ManagedCourse> {
     const course = await this.ownCourse(actor, courseId);
-    const last = await this.prisma.unit.aggregate({ where: { courseId }, _max: { position: true } });
+    let number = input.number;
+    if (number === undefined) {
+      const last = await this.prisma.unit.aggregate({ where: { courseId }, _max: { position: true } });
+      number = (last._max.position ?? 0) + 1;
+    } else {
+      await this.assertUnitNumberFree(courseId, number);
+    }
     const unit = await this.prisma.unit.create({
       data: {
         courseId,
         title: input.title,
         priceCents: input.priceCents,
         hasHandout: input.hasHandout ?? false,
-        position: (last._max.position ?? 0) + 1,
+        position: number,
       },
     });
     await this.syncPrice(courseId);
@@ -277,7 +283,7 @@ export class CoursesService {
       'unit.created',
       course,
       { targetType: 'Unit', targetId: unit.id },
-      { unitTitle: unit.title, priceCents: unit.priceCents, ...(unit.hasHandout ? { hasHandout: true } : {}) },
+      { unitTitle: unit.title, unitNumber: unit.position, priceCents: unit.priceCents, ...(unit.hasHandout ? { hasHandout: true } : {}) },
       ip,
     );
     return this.touchAndGet(actor, courseId);
@@ -285,9 +291,12 @@ export class CoursesService {
 
   async updateUnit(actor: RequestUser, unitId: string, input: UnitUpdateInput, ip?: string): Promise<ManagedCourse> {
     const unit = await this.ownUnit(actor, unitId);
+    const renumbered = input.number !== undefined && input.number !== unit.position;
+    if (renumbered) await this.assertUnitNumberFree(unit.courseId, input.number!, unitId);
     await this.prisma.unit.update({
       where: { id: unitId },
       data: {
+        ...(renumbered ? { position: input.number } : {}),
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
         ...(input.hasHandout !== undefined ? { hasHandout: input.hasHandout } : {}),
@@ -302,6 +311,7 @@ export class CoursesService {
       {
         fromUnitTitle: unit.title,
         unitTitle: input.title ?? unit.title,
+        ...(renumbered ? { fromUnitNumber: unit.position, unitNumber: input.number } : {}),
         ...(input.priceCents !== undefined && input.priceCents !== unit.priceCents
           ? { fromPriceCents: unit.priceCents, priceCents: input.priceCents }
           : {}),
@@ -321,19 +331,24 @@ export class CoursesService {
     if (enrollments + payments > 0) {
       throw new ConflictException({ code: 'UNIT_HAS_STUDENTS', message: 'Students have paid for this unit.' });
     }
-    await this.prisma.unit.delete({ where: { id: unitId } }); // lessons cascade
-    await this.renumber('unit', unit.courseId);
+    // Lessons cascade. The other units keep their numbers: they are the teacher's, not list places.
+    await this.prisma.unit.delete({ where: { id: unitId } });
     await this.syncPrice(unit.courseId);
     await this.trail(actor, 'unit.deleted', unit.course, { targetType: 'Unit', targetId: unitId }, { unitTitle: unit.title }, ip);
     return this.touchAndGet(actor, unit.courseId);
   }
 
+  /**
+   * Older clients only: units are listed by their typed number now. The same set of numbers is
+   * handed out again in the new order, so a course numbered 5, 8, 9 stays 5, 8, 9.
+   */
   async reorderUnits(actor: RequestUser, courseId: string, ids: string[], ip?: string): Promise<ManagedCourse> {
     const course = await this.ownCourse(actor, courseId);
-    const current = await this.prisma.unit.findMany({ where: { courseId }, select: { id: true } });
+    const current = await this.prisma.unit.findMany({ where: { courseId }, select: { id: true, position: true } });
     assertSameSet(current.map((u) => u.id), ids);
+    const numbers = current.map((u) => u.position).sort((a, b) => a - b);
     await this.prisma.$transaction(
-      ids.map((id, i) => this.prisma.unit.update({ where: { id }, data: { position: i + 1 } })),
+      ids.map((id, i) => this.prisma.unit.update({ where: { id }, data: { position: numbers[i]! } })),
     );
     await this.trail(actor, 'unit.reordered', course, { targetType: 'Course', targetId: courseId }, {}, ip);
     return this.touchAndGet(actor, courseId);
@@ -417,7 +432,7 @@ export class CoursesService {
   async removeLesson(actor: RequestUser, lessonId: string, ip?: string): Promise<ManagedCourse> {
     const lesson = await this.ownLesson(actor, lessonId);
     await this.prisma.lesson.delete({ where: { id: lessonId } });
-    await this.renumber('lesson', lesson.unit.id);
+    await this.renumberLessons(lesson.unit.id);
     await this.trail(
       actor,
       'lesson.deleted',
@@ -460,7 +475,7 @@ export class CoursesService {
   private async ownUnit(actor: RequestUser, unitId: string) {
     const unit = await this.prisma.unit.findUnique({
       where: { id: unitId },
-      select: { id: true, title: true, priceCents: true, courseId: true, course: { select: courseRefSelect } },
+      select: { id: true, title: true, position: true, priceCents: true, courseId: true, course: { select: courseRefSelect } },
     });
     if (!unit || !this.canEdit(actor, unit.course.teacherId)) {
       throw new NotFoundException({ code: 'UNIT_NOT_FOUND', message: 'Unit not found' });
@@ -524,23 +539,30 @@ export class CoursesService {
     });
   }
 
+  /** Each unit number is used once per subject. */
+  private async assertUnitNumberFree(courseId: string, number: number, exceptUnitId?: string) {
+    const taken = await this.prisma.unit.findFirst({
+      where: { courseId, position: number, ...(exceptUnitId ? { id: { not: exceptUnitId } } : {}) },
+      select: { title: true },
+    });
+    if (taken) {
+      throw new ConflictException({
+        code: 'UNIT_NUMBER_TAKEN',
+        message: `Unit ${number} already exists (“${taken.title}”). Pick another number.`,
+      });
+    }
+  }
+
   /**
-   * Unit and lesson numbers are their positions, so keep them 1, 2, 3... after a delete.
-   * (Adding appends at max + 1; reordering writes 1..n.)
+   * Lesson numbers are their places in the unit, so keep them 1, 2, 3... after a delete.
+   * (Adding appends at max + 1; reordering writes 1..n.) Unit numbers are typed and never renumbered.
    */
-  private async renumber(kind: 'unit' | 'lesson', parentId: string) {
-    const rows =
-      kind === 'unit'
-        ? await this.prisma.unit.findMany({ where: { courseId: parentId }, orderBy: { position: 'asc' }, select: { id: true, position: true } })
-        : await this.prisma.lesson.findMany({ where: { unitId: parentId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
+  private async renumberLessons(unitId: string) {
+    const rows = await this.prisma.lesson.findMany({ where: { unitId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
     const changes = rows.map((r, i) => ({ id: r.id, position: i + 1, old: r.position })).filter((r) => r.position !== r.old);
     if (changes.length === 0) return;
     await this.prisma.$transaction(
-      changes.map((c) =>
-        kind === 'unit'
-          ? this.prisma.unit.update({ where: { id: c.id }, data: { position: c.position } })
-          : this.prisma.lesson.update({ where: { id: c.id }, data: { position: c.position } }),
-      ),
+      changes.map((c) => this.prisma.lesson.update({ where: { id: c.id }, data: { position: c.position } })),
     );
   }
 

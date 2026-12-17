@@ -172,11 +172,11 @@ export default function Page() {
             </div>
           </div>
           <ol className="space-y-4">
-            {course.units.map((u, ui) => (
+            {course.units.map((u) => (
               <li key={u.id} className="overflow-hidden surface">
                 <div className="flex items-center gap-3 border-b border-slate-200/70 bg-slate-50/60 px-5 py-3.5">
                   <span className="flex h-7 shrink-0 items-center justify-center rounded-lg bg-white px-2 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
-                    Unit {ui + 1}
+                    Unit {u.number}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{u.title}</p>
@@ -216,7 +216,7 @@ export default function Page() {
                     const row = (
                       <>
                         <span className="w-7 shrink-0 text-xs font-semibold tabular-nums text-slate-400">
-                          {ui + 1}.{li + 1}
+                          {u.number}.{li + 1}
                         </span>
                         <LessonIcon state={state} />
                         <span className="min-w-0 flex-1">

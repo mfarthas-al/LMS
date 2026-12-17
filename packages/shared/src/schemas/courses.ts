@@ -16,13 +16,18 @@ const title = z.string().trim().min(3, 'At least 3 characters').max(150, 'At mos
 
 /**
  * A title that starts with its own number, e.g. "Unit 1 — Algebra", "Lesson 3: Limits", "2. Graphs".
- * Units and lessons are numbered automatically from their order, so typed numbers would go stale
- * as soon as something is moved.
+ * Units have their own number box and lessons are numbered from their order, so the title is the
+ * name only; that way every subject shows "Unit 8 · Algebra" the same way.
  */
 export const TYPED_NUMBER = /^\s*(?:(?:unit|lesson|chapter|module)\s*(?:no\.?\s*)?[#-]?\s*\d+|\d+\s*[.):\-–—])(?:\s|[.:\-–—]|$)/i;
 
 const numberedTitle = (what: 'Units' | 'Lessons') =>
-  title.refine((v) => !TYPED_NUMBER.test(v), `Leave out the number — ${what.toLowerCase()} are numbered automatically`);
+  title.refine(
+    (v) => !TYPED_NUMBER.test(v),
+    what === 'Units'
+      ? 'Leave out the number here — put it in the Unit number box'
+      : 'Leave out the number — lessons are numbered automatically',
+  );
 
 const required = (label: string, max: number) =>
   z.string({ error: `Enter the ${label}` }).trim().min(1, `Enter the ${label}`).max(max, `At most ${max} characters`);
@@ -73,7 +78,22 @@ export const courseListQuerySchema = z.object({
 });
 
 /** A unit is what students buy: it has its own price (0 = free). It may come with a printed handout. */
-export const unitSchema = z.object({ title: numberedTitle('Units'), priceCents, hasHandout: z.boolean().optional() });
+export const UNIT_NUMBER_MAX = 999;
+/**
+ * The unit's own number, typed by the teacher (Unit 8 can be added before Unit 5). Units are listed
+ * by it; gaps are fine. Leave it out to take the next number after the highest one.
+ */
+export const unitNumber = z.coerce
+  .number({ error: 'Enter the unit number' })
+  .int('Whole numbers only, e.g. 8')
+  .min(1, 'Unit numbers start at 1')
+  .max(UNIT_NUMBER_MAX, `At most ${UNIT_NUMBER_MAX}`);
+export const unitSchema = z.object({
+  number: unitNumber.optional(),
+  title: numberedTitle('Units'),
+  priceCents,
+  hasHandout: z.boolean().optional(),
+});
 export const unitUpdateSchema = unitSchema.partial();
 
 /** A YouTube link or bare ID → its video ID. Blank removes the video. */

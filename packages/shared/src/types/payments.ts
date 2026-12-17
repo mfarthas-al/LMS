@@ -68,7 +68,7 @@ export interface CatalogCourseDetail extends CatalogCourse {
   units: {
     id: string;
     title: string;
-    /** 1, 2, 3... in course order. */
+    /** The teacher's unit number. Units come in this order; there may be gaps (5, 8, 9). */
     number: number;
     priceCents: number;
     /** A printed handout can be posted to students who own this unit. */

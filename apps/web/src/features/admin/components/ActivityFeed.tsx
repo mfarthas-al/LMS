@@ -56,12 +56,16 @@ function describe(e: ActivityEntry, showCourse: boolean): { verb: string; object
       };
     case 'course.updated':
       return { verb, object: str(d.fields) ? `(${d.fields})` : null, context: course ? `of “${course}”` : null };
-    case 'unit.updated':
-      return {
-        verb,
-        object: str(d.unitTitle) ? `“${d.unitTitle}”${str(d.fromUnitTitle) ? ` (was “${d.fromUnitTitle}”)` : ''}` : null,
-        context: course ? `in “${course}”` : null,
-      };
+    case 'unit.updated': {
+      const name = str(d.unitTitle) ? `“${d.unitTitle}”` : 'a unit';
+      const renamed = str(d.fromUnitTitle) && d.fromUnitTitle !== d.unitTitle ? ` (was “${d.fromUnitTitle}”)` : '';
+      const context = course ? `in “${course}”` : null;
+      if (typeof d.fromUnitNumber === 'number' && typeof d.unitNumber === 'number') {
+        return { verb: 'moved', object: `${name} from Unit ${d.fromUnitNumber} to Unit ${d.unitNumber}${renamed}`, context };
+      }
+      // Older entries have no fromUnitTitle; price or handout changes keep the same title.
+      return { verb: renamed || !str(d.fromUnitTitle) ? verb : 'edited a unit', object: `${name}${renamed}`, context };
+    }
     case 'lesson.updated':
       return {
         verb: d.videoChanged ? (d.hasVideo ? 'changed the video of' : 'removed the video from') : 'edited',

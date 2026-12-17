@@ -9,6 +9,27 @@ changed or deployed.
 
 ---
 
+## 2026-12-17 — Teachers type the unit number
+
+Client request: teachers upload units out of order (Unit 8 first, then Unit 5), but units were
+numbered 1, 2, 3 by the order they were added, so "Unit 8" showed as "Unit 1".
+
+- The Add unit / edit form now has its own **Unit number** box next to **Unit name** (pre-filled
+  with the next free number). Units are listed by that number, so Unit 5 added after Unit 8 goes
+  above it. Gaps are fine (Units 5 and 8 only).
+- Each number can be used once per subject ("Unit 8 already exists"). Deleting a unit no longer
+  renumbers the others. The up/down arrows and "Move unit to" menu for units are gone; lessons keep
+  theirs and are still numbered 1, 2, 3 within a unit.
+- The name box still refuses a typed number ("Unit 05 - Gases"), now with the message "put it in the
+  Unit number box".
+- No database change: the existing unit position is now the teacher's number, so current units keep
+  the numbers they already show. Students see the real number on the subject page, lesson player
+  (lessons as 8.1, 8.2), checkout, payments and handouts. The learn API now returns `number` for each
+  unit. Old app versions that call "reorder units" swap the same numbers around.
+- History shows number changes as "moved “Algebra” from Unit 8 to Unit 3".
+- Mobile app (teammate): it should show `unit.number` (already in the course detail response, and now
+  in the lesson outline) instead of counting 1, 2, 3.
+
 ## 2026-12-15 — "Back to home" button on the sign-in pages
 
 - After signing out you land on the sign-in page, which had no clear way back to the home page

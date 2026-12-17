@@ -3,6 +3,7 @@
 import {
   formatLkr,
   MEDIUM_LABEL,
+  unitNumber,
   unitSchema,
   type UnitInput,
   type ActivityEntry,
@@ -291,6 +292,8 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
           <div className="surface p-5">
             <UnitForm
               submitLabel="Add unit"
+              suggestedNumber={Math.max(0, ...course.units.map((u) => u.position)) + 1}
+              takenNumbers={course.units.map((u) => u.position)}
               onCancel={() => setEditing(null)}
               onSubmit={async (input) => {
                 if (await run('new-unit', () => coursesApi.addUnit(course.id, input))) setEditing(null);
@@ -305,25 +308,21 @@ export function CourseEditor({ courseId, backHref }: { courseId: string; backHre
             title={edit ? 'Add your first unit' : 'No content yet'}
             description={
               edit
-                ? 'Add the units you sell (e.g. “Data Representation”), each with its price, then add lessons to each unit. Units and lessons are numbered automatically.'
+                ? 'Add the units you sell (e.g. “Data Representation”), each with its unit number and price, then add lessons to each unit. Units are listed by their number, so you can add them in any order.'
                 : 'This subject has no content yet.'
             }
           />
         )}
 
-        {course.units.map((unit, ui) => (
+        {course.units.map((unit) => (
           <UnitCard
             key={unit.id}
             unit={unit}
-            index={ui}
+            takenNumbers={course.units.filter((u) => u.id !== unit.id).map((u) => u.position)}
             edit={edit}
             editing={editing}
             setEditing={setEditing}
             busy={busy}
-            first={ui === 0}
-            last={ui === course.units.length - 1}
-            unitCount={course.units.length}
-            onMove={(to) => run(`unit-move-${unit.id}`, () => coursesApi.reorderUnits(course.id, move(course.units, ui, to)))}
             onSave={(input) => run(`unit-${unit.id}`, () => coursesApi.updateUnit(unit.id, input))}
             onDelete={() => {
               if (!confirm(`Delete “${unit.title}” and its ${unit.lessons.length} lesson(s)?`)) return;
@@ -406,15 +405,11 @@ function Stat({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
 
 function UnitCard({
   unit,
-  index,
+  takenNumbers,
   edit,
   editing,
   setEditing,
   busy,
-  first,
-  last,
-  unitCount,
-  onMove,
   onSave,
   onDelete,
   onAddLesson,
@@ -423,16 +418,12 @@ function UnitCard({
   onDeleteLesson,
 }: {
   unit: ManagedUnit;
-  index: number;
+  /** The other units' numbers in this subject. */
+  takenNumbers: number[];
   edit: boolean;
   editing: Editing;
   setEditing: (e: Editing) => void;
   busy: string | null;
-  first: boolean;
-  last: boolean;
-  unitCount: number;
-  /** Move to this 0-based position. */
-  onMove: (to: number) => Promise<boolean>;
   onSave: (input: UnitInput) => Promise<boolean>;
   onDelete: () => void;
   onAddLesson: Parameters<typeof LessonForm>[0]['onSubmit'];
@@ -453,6 +444,7 @@ function UnitCard({
           <div className="flex-1">
             <UnitForm
               initial={unit}
+              takenNumbers={takenNumbers}
               submitLabel="Save"
               onCancel={() => setEditing(null)}
               onSubmit={async (input) => {
@@ -463,7 +455,7 @@ function UnitCard({
         ) : (
           <>
             <span className="flex h-8 shrink-0 items-center justify-center rounded-lg bg-white px-2.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
-              Unit {index + 1}
+              Unit {unit.position}
             </span>
             <div className="min-w-[10rem] flex-1">
               <h3 className="break-words text-lg font-bold tracking-tight text-brand-600">{unit.title}</h3>
@@ -477,17 +469,7 @@ function UnitCard({
             </div>
             {edit && (
               <div className="flex items-center gap-0.5">
-                <PositionSelect
-                  label="Move unit to"
-                  noun="Unit"
-                  index={index}
-                  count={unitCount}
-                  disabled={!!busy}
-                  onChange={(to) => void onMove(to)}
-                />
-                <IconButton icon={ArrowUp} label="Move unit up" disabled={first || !!busy} onClick={() => onMove(index - 1)} />
-                <IconButton icon={ArrowDown} label="Move unit down" disabled={last || !!busy} onClick={() => onMove(index + 1)} />
-                <IconButton icon={Pencil} label="Edit unit name or price" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })} />
+                <IconButton icon={Pencil} label="Edit unit number, name or price" onClick={() => setEditing({ kind: 'unit', unitId: unit.id })} />
                 <IconButton
                   icon={Trash2}
                   label="Delete unit"
@@ -516,10 +498,10 @@ function UnitCard({
             <li key={lesson.id} className="px-4 py-3 transition-colors hover:bg-slate-50/50 sm:px-5">
               <div className="flex items-center gap-3">
                 <span
-                  className="w-6 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500"
+                  className="min-w-[1.5rem] shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500"
                   title={`Lesson ${li + 1}`}
                 >
-                  {index + 1}.{li + 1}
+                  {unit.position}.{li + 1}
                 </span>
                 {lesson.youtubeVideoId ? (
                   <PlayableThumbnail
@@ -622,15 +604,22 @@ function UnitCard({
 
 function UnitForm({
   initial,
+  suggestedNumber,
+  takenNumbers,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
-  initial?: { title: string; priceCents: number; hasHandout: boolean };
+  initial?: { title: string; position: number; priceCents: number; hasHandout: boolean };
+  /** Pre-filled for a new unit: one after the highest number. */
+  suggestedNumber?: number;
+  /** Numbers the other units already use. */
+  takenNumbers: number[];
   submitLabel: string;
   onSubmit: (input: UnitInput) => Promise<void>;
   onCancel: () => void;
 }) {
+  const [number, setNumber] = useState(String(initial?.position ?? suggestedNumber ?? ''));
   const [title, setTitle] = useState(initial?.title ?? '');
   const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
   const [hasHandout, setHasHandout] = useState(initial?.hasHandout ?? false);
@@ -639,9 +628,13 @@ function UnitForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { data, errors } = validate(unitSchema, { title, priceCents: toCents(price), hasHandout });
+    const typed = number.trim();
+    const { data, errors } = validate(unitSchema, { number: typed || undefined, title, priceCents: toCents(price), hasHandout });
+    const n = unitNumber.safeParse(typed);
+    if (!typed) errors.number = 'Enter the unit number';
+    else if (n.success && takenNumbers.includes(n.data)) errors.number = `Unit ${n.data} already exists`;
     setErrors(errors);
-    if (!data) return;
+    if (!data || Object.values(errors).some(Boolean)) return;
     setLoading(true);
     await onSubmit(data);
     setLoading(false);
@@ -649,16 +642,24 @@ function UnitForm({
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+      <div className="grid gap-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_9rem]">
         <Field
-          label="Unit title"
-          placeholder="e.g. Data Representation"
-          hint="No need to type “Unit 1” — numbers are added automatically."
+          label="Unit number"
+          inputMode="numeric"
+          placeholder="e.g. 8"
+          hint="Sets the order"
+          value={number}
+          onChange={(e) => setNumber(e.target.value)}
+          error={errors.number}
+          autoFocus
+        />
+        <Field
+          label="Unit name"
+          placeholder="e.g. Algebra"
+          hint="Name only, without “Unit 8”"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           error={errors.title}
-          className="flex-1"
-          autoFocus
         />
         <Field
           label="Price (LKR)"
@@ -668,9 +669,22 @@ function UnitForm({
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           error={errors.priceCents}
-          className="sm:w-36"
         />
-        <div className="flex gap-2 sm:mt-[1.6rem]">
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={hasHandout}
+            onChange={(e) => setHasHandout(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+          />
+          <span>
+            <span className="font-medium">Printed handout</span>
+            <span className="block text-xs text-slate-500">Students who buy this unit can ask for a printed copy to be posted to them.</span>
+          </span>
+        </label>
+        <div className="flex shrink-0 gap-2">
           <Button type="submit" loading={loading}>
             {submitLabel}
           </Button>
@@ -679,18 +693,6 @@ function UnitForm({
           </Button>
         </div>
       </div>
-      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={hasHandout}
-          onChange={(e) => setHasHandout(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-        />
-        <span>
-          <span className="font-medium">Printed handout</span>
-          <span className="block text-xs text-slate-500">Students who buy this unit can ask for a printed copy to be posted to them.</span>
-        </span>
-      </label>
     </form>
   );
 }

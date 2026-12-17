@@ -33,7 +33,8 @@ export interface LearnLesson {
     progress: LessonProgressInfo | null;
   };
   course: { id: string; title: string; teacherName: string };
-  units: { id: string; title: string; lessons: LearnOutlineLesson[] }[];
+  /** number: the teacher's unit number (units come in this order; there may be gaps). */
+  units: { id: string; title: string; number: number; lessons: LearnOutlineLesson[] }[];
   /** 'locked': a student looking at a lesson they haven't bought (outline only, can't play). */
   access: LessonAccess | 'locked';
 }

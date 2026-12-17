@@ -91,7 +91,7 @@ export default function Page() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {unitIndex >= 0 && (
               <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
-                Unit {unitIndex + 1} · Lesson {units[unitIndex]!.lessons.findIndex((l) => l.id === lesson.id) + 1}
+                Unit {units[unitIndex]!.number} · Lesson {units[unitIndex]!.lessons.findIndex((l) => l.id === lesson.id) + 1}
               </span>
             )}
             {access === 'free_preview' && <Badge tone="brand">Free preview</Badge>}
@@ -204,10 +204,10 @@ export default function Page() {
           )}
         </div>
         <ol className="scrollbar-thin max-h-[70vh] overflow-y-auto p-2">
-          {units.map((u, ui) => (
+          {units.map((u) => (
             <li key={u.id} className="pb-2">
               <p className="px-3 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-                Unit {ui + 1} · {u.title}
+                Unit {u.number} · {u.title}
               </p>
               <ul className="space-y-0.5">
                 {u.lessons.map((l, li) => {
@@ -231,7 +231,7 @@ export default function Page() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">
-                          <span className="mr-1.5 tabular-nums opacity-60">{ui + 1}.{li + 1}</span>
+                          <span className="mr-1.5 tabular-nums opacity-60">{u.number}.{li + 1}</span>
                           {l.title}
                         </span>
                         {l.progress && !l.progress.completed && l.progress.percent > 0 && (

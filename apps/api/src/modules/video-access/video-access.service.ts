@@ -100,6 +100,7 @@ export class VideoAccessService {
       units: units.map((u) => ({
         id: u.id,
         title: u.title,
+        number: u.position,
         lessons: u.lessons.map((l) => ({
           id: l.id,
           title: l.title,
