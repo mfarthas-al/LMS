@@ -9,6 +9,14 @@ changed or deployed.
 
 ---
 
+## 2026-12-17 — CI build fixed (unused Fraunces font removed)
+
+- After the lint fix, CI's `next build` failed in next/font: Google Fonts returned a Fraunces font
+  link without a file extension, which Next.js 15.5 can't parse ("Cannot read properties of null").
+  It had also failed once locally. Fraunces was only loaded by the home page route for a serif
+  heading style we no longer use (headings are bold Inter), so it is no longer loaded at all.
+  No visible change. Inter (the main font) still comes from Google at build time.
+
 ## 2026-12-17 — CI fixed (English subject check, finance test types)
 
 - GitHub CI "build" had been failing on lint since the finance work (b0d0705). Two causes:

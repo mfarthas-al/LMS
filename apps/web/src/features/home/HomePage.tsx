@@ -49,8 +49,8 @@ const PALETTE = {
   '--coral-soft': '#FFE4E0',
 } as React.CSSProperties;
 const PAPER = 'bg-[var(--sky)]';
-// Headings: bold sans like the reference. For the Craft-style serif use:
-// 'font-[family-name:var(--font-display)] tracking-[-0.02em]'
+// Headings: bold sans like the reference. (The Fraunces serif is no longer loaded: Google's font
+// links for it broke the build, and the headings don't use it.)
 const display = 'font-sans !font-bold tracking-[-0.035em]';
 const container = 'mx-auto w-full max-w-6xl px-4 sm:px-6';
 
