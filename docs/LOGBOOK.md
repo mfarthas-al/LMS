@@ -9,6 +9,16 @@ changed or deployed.
 
 ---
 
+## 2026-12-17 — Paid / Free switch for unit prices
+
+- The unit form no longer says "0 = free unit". It has an animated **Paid | Free** switch: a pill
+  slides across and turns from ocean (Paid) to green (Free). Arrow keys work too.
+- **Paid** shows the **Amount (LKR)** box, which must be above 0 ("Enter a price above 0, or choose
+  Free"). **Free** hides it and says "Every signed-in student can watch this unit." The box and note
+  fade in when switching. Switching back to Paid keeps the amount typed before.
+- New units start as Paid; existing Rs. 0 units open as Free. Same field underneath (price 0), so no
+  API or database change.
+
 ## 2026-12-17 — Teachers type the unit number
 
 Client request: teachers upload units out of order (Unit 8 first, then Unit 5), but units were

@@ -621,7 +621,9 @@ function UnitForm({
 }) {
   const [number, setNumber] = useState(String(initial?.position ?? suggestedNumber ?? ''));
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [price, setPrice] = useState(initial ? String(initial.priceCents / 100) : '');
+  // Paid / Free switch instead of "0 = free": new units start as Paid; existing 0-price units open as Free.
+  const [pricing, setPricing] = useState<'paid' | 'free'>(initial?.priceCents === 0 ? 'free' : 'paid');
+  const [price, setPrice] = useState(initial && initial.priceCents > 0 ? String(initial.priceCents / 100) : '');
   const [hasHandout, setHasHandout] = useState(initial?.hasHandout ?? false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
@@ -629,7 +631,14 @@ function UnitForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     const typed = number.trim();
-    const { data, errors } = validate(unitSchema, { number: typed || undefined, title, priceCents: toCents(price), hasHandout });
+    const free = pricing === 'free';
+    const { data, errors } = validate(unitSchema, {
+      number: typed || undefined,
+      title,
+      priceCents: free ? 0 : toCents(price),
+      hasHandout,
+    });
+    if (!free && !errors.priceCents && data?.priceCents === 0) errors.priceCents = 'Enter a price above 0, or choose Free';
     const n = unitNumber.safeParse(typed);
     if (!typed) errors.number = 'Enter the unit number';
     else if (n.success && takenNumbers.includes(n.data)) errors.number = `Unit ${n.data} already exists`;
@@ -642,7 +651,7 @@ function UnitForm({
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
-      <div className="grid gap-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_9rem]">
+      <div className="grid gap-3 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
         <Field
           label="Unit number"
           inputMode="numeric"
@@ -661,15 +670,34 @@ function UnitForm({
           onChange={(e) => setTitle(e.target.value)}
           error={errors.title}
         />
-        <Field
-          label="Price (LKR)"
-          inputMode="decimal"
-          placeholder="e.g. 1500"
-          hint="0 = free unit"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          error={errors.priceCents}
-        />
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="space-y-1.5">
+          <span className="block text-sm font-medium text-slate-700">Price</span>
+          <PricingToggle
+            value={pricing}
+            onChange={(v) => {
+              setPricing(v);
+              setErrors((e) => ({ ...e, priceCents: undefined }));
+            }}
+          />
+        </div>
+        {pricing === 'paid' ? (
+          <Field
+            key="amount"
+            label="Amount (LKR)"
+            inputMode="decimal"
+            placeholder="e.g. 1500"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            error={errors.priceCents}
+            className="motion-safe:animate-rise sm:w-44"
+          />
+        ) : (
+          <p key="free" className="text-sm text-slate-500 motion-safe:animate-rise sm:mt-[2.45rem]">
+            Every signed-in student can watch this unit.
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
@@ -694,6 +722,50 @@ function UnitForm({
         </div>
       </div>
     </form>
+  );
+}
+
+/** Paid / Free switch: a pill slides across and changes colour (ocean for Paid, green for Free). */
+function PricingToggle({ value, onChange }: { value: 'paid' | 'free'; onChange: (v: 'paid' | 'free') => void }) {
+  const free = value === 'free';
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Price"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          onChange(e.key === 'ArrowLeft' ? 'paid' : 'free');
+        }
+      }}
+      className="relative grid h-11 w-44 grid-cols-2 rounded-full bg-slate-200/70 p-1"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full shadow-sm transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none',
+          free ? 'translate-x-full bg-emerald-500' : 'translate-x-0 bg-brand-600',
+        )}
+      />
+      {(['paid', 'free'] as const).map((v) => {
+        const active = value === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(v)}
+            className={cn(
+              'relative z-10 rounded-full text-sm font-semibold transition-colors duration-300',
+              active ? 'text-white' : 'text-slate-600 hover:text-slate-900',
+            )}
+          >
+            {v === 'paid' ? 'Paid' : 'Free'}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
