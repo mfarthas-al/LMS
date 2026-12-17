@@ -10,20 +10,25 @@ const at = (d: string) => new Date(`${d}T10:00:00+05:30`);
 
 type Pay = { id: string; status: string; amountCents: number; teacherId: string | null; teacherShareCents: number | null; courseId: string; studentId: string; reviewedAt: Date };
 type Payout = { teacherId: string; amountCents: number; paidOn: Date };
+type Range = { gte?: Date; lt?: Date };
+/** The parts of Prisma's where clauses the fake understands. */
+type Where = { status?: string; teacherId?: unknown; reviewedAt?: Range; paidOn?: Range; spentOn?: Range };
+type Args = { where?: Where };
 
 /** Minimal stand-in for the queries FinanceService makes: filters on status, teacherId and dates. */
 function fakeDb(data: { payments: Pay[]; payouts: Payout[]; expenses: { amountCents: number; spentOn: Date }[] }) {
   const inRange = (d: Date, f?: { gte?: Date; lt?: Date }) => !f || ((!f.gte || d >= f.gte) && (!f.lt || d < f.lt));
-  const payWhere = (w: Record<string, any> = {}) =>
+  const payWhere = (w: Where = {}) =>
     data.payments.filter(
       (p) =>
         (!w.status || p.status === w.status) &&
         (w.teacherId === undefined || (typeof w.teacherId === 'string' ? p.teacherId === w.teacherId : p.teacherId !== null)) &&
         inRange(p.reviewedAt, w.reviewedAt),
     );
-  const outWhere = (w: Record<string, any> = {}) =>
-    data.payouts.filter((p) => (!w.teacherId || p.teacherId === w.teacherId) && inRange(p.paidOn, w.paidOn));
-  const total = (rows: { [k: string]: any }[], key: string) => rows.reduce((n, r) => n + (r[key] ?? 0), 0);
+  const outWhere = (w: Where = {}) =>
+    data.payouts.filter((p) => (typeof w.teacherId !== 'string' || p.teacherId === w.teacherId) && inRange(p.paidOn, w.paidOn));
+  const total = (rows: object[], key: string) =>
+    rows.reduce((n, r) => n + Number((r as Record<string, unknown>)[key] ?? 0), 0);
   const group = <T extends { teacherId: string | null }>(rows: T[], key: string) =>
     [...new Set(rows.map((r) => r.teacherId))].map((id) => ({
       teacherId: id,
@@ -31,22 +36,22 @@ function fakeDb(data: { payments: Pay[]; payouts: Payout[]; expenses: { amountCe
     }));
   return {
     payment: {
-      findMany: async ({ where }: any) => payWhere(where),
-      aggregate: async ({ where }: any) => {
+      findMany: async ({ where }: Args) => payWhere(where),
+      aggregate: async ({ where }: Args) => {
         const rows = payWhere(where);
         return { _sum: { amountCents: total(rows, 'amountCents'), teacherShareCents: total(rows, 'teacherShareCents') } };
       },
-      groupBy: async ({ where }: any) => group(payWhere(where), 'teacherShareCents'),
+      groupBy: async ({ where }: Args) => group(payWhere(where), 'teacherShareCents'),
     },
     teacherPayout: {
-      aggregate: async ({ where }: any) => ({ _sum: { amountCents: total(outWhere(where), 'amountCents') } }),
-      groupBy: async ({ where }: any) => group(outWhere(where), 'amountCents'),
+      aggregate: async ({ where }: Args) => ({ _sum: { amountCents: total(outWhere(where), 'amountCents') } }),
+      groupBy: async ({ where }: Args) => group(outWhere(where), 'amountCents'),
     },
     expense: {
-      aggregate: async ({ where }: any) => ({
-        _sum: { amountCents: total(data.expenses.filter((e) => inRange(e.spentOn, where.spentOn)), 'amountCents') },
+      aggregate: async ({ where }: Args) => ({
+        _sum: { amountCents: total(data.expenses.filter((e) => inRange(e.spentOn, where?.spentOn)), 'amountCents') },
       }),
-      findMany: async ({ where }: any) => data.expenses.filter((e) => inRange(e.spentOn, where.spentOn)),
+      findMany: async ({ where }: Args) => data.expenses.filter((e) => inRange(e.spentOn, where?.spentOn)),
     },
     user: {
       findMany: async () => [
@@ -56,7 +61,7 @@ function fakeDb(data: { payments: Pay[]; payouts: Payout[]; expenses: { amountCe
       findUniqueOrThrow: async () => ({ sharePercent: null }),
     },
     course: {
-      findMany: async ({ where }: any = {}) =>
+      findMany: async ({ where }: Args = {}) =>
         [
           { id: 'c1', title: 'Maths', teacherSharePercent: null, teacher: { name: 'Nimal', sharePercent: null }, teacherId: 't1' },
           { id: 'c2', title: 'Accounting', teacherSharePercent: null, teacher: { name: 'Kasun', sharePercent: 75 }, teacherId: 't2' },

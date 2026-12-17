@@ -9,6 +9,15 @@ changed or deployed.
 
 ---
 
+## 2026-12-17 — CI fixed (English subject check, finance test types)
+
+- GitHub CI "build" had been failing on lint since the finance work (b0d0705). Two causes:
+  - `isEnglishLanguageSubject` in packages/shared had a real backspace character where the regex
+    needed `\b`. Besides failing lint, the check never matched, so English Language subjects were not
+    treated as open to every medium. Now `/^\s*english\b/i` (matches "English", "English Literature").
+  - apps/api finance.service.spec.ts used `any` in its fake database (11 lint errors); now typed.
+- Ran CI's steps locally: typecheck, lint, test and build all pass.
+
 ## 2026-12-17 — Paid / Free switch for unit prices
 
 - The unit form no longer says "0 = free unit". It has an animated **Paid | Free** switch: a pill

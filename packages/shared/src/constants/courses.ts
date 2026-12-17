@@ -121,7 +121,7 @@ export function sriLankaYear(now = new Date()): number {
 }
 
 /** The English language subject is for every medium; everything else matches the student's medium. */
-export const isEnglishLanguageSubject = (subject: string | null | undefined) => /^\s*english/i.test(subject ?? '');
+export const isEnglishLanguageSubject = (subject: string | null | undefined) => /^\s*english\b/i.test(subject ?? '');
 
 export const GENDERS = ['MALE', 'FEMALE'] as const;
 export type Gender = (typeof GENDERS)[number];
